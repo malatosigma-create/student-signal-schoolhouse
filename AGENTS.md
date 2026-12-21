@@ -28,3 +28,23 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+## Project rules
+- Grading math (averages, ranks, GPA, pass/fail) lives only in `src/lib/grading.ts` and `src/lib/results.ts`; the SQL functions `cumulative_averages` / `verify_transcript` mirror the same semester → annual → cumulative averaging. Why: rosters, transcripts and QR verification must always agree.
+- Access is role-based via `public.user_roles`; `teacher_classes.is_homeroom` and `teacher_subjects` define class responsibilities. Subject writes and workflow RPCs enforce assignments, completeness, and submission locks in the database. Why: subject teachers submit to homeroom teachers, who alone forward complete classes to admin.
+- Transcript display uses `TranscriptDocument`; transcript/roster PDF and report-card ZIP generation lives in `src/lib/pdf.ts`, loaded on demand, with document colors read from CSS tokens. Why: the standard, scholarship and combined variants share data without changing grading or official school identity.
+- Students have no auth accounts: they sign in with Student ID + `student_logins` password through the public `getMyResult` server fn, which returns only their own card and only semesters with an approved submission. Why: hundreds of students, no emails.
+- Spreadsheet import/export goes through `src/lib/excel.ts`, which dynamically imports SheetJS in the browser. Why: keeps the library out of SSR and the initial bundle.
+- Public transcript verification only exposes the minimal fields returned by the `verify_transcript` security-definer function, looked up by an unguessable `verification_token`. Why: QR codes are public.
+- Staff may sign in with a username: `src/lib/login.ts` maps names without "@" to an internal never-mailed address and strips it for display. Why: the main admin logs in by username, not email.
+
+- Student password checks and lockout transitions run atomically in the service-role-only `check_student_login` database function; workers never hold attempt counters. Why: concurrent requests and worker restarts must not bypass lockouts.
+- Resolve the effective year through `current_school_year()` for staff settings and portal reads; retain historical marks and use current-year filtering for marks entry and rosters. Why: rollover must agree with teacher permissions without rewriting old results.
+- Keep roster/report-card eligibility in `src/lib/documents.ts` and enforce it in export generators as well as selectors. Why: alternate download paths must follow the same document policy.
+- Student entrances are `/` and `/student-portal`; `/auth` is staff-only presentation, with existing authentication and database permissions as the security boundary. Why: separate links do not grant or protect privileges.
+- Standard transcript tables are consolidated; scholarship layout is an independent option shared by preview and PDF through `documents.ts`. Why: format and layout must agree in every export.
+
+- Detect student section choices from enrollment records through `student-filters.ts`, resetting section when grade changes. Why: static sections produce empty and misleading filters.
+- Keep generated teacher credentials only in page memory; combined exports reuse them, and replacing unrecoverable existing passwords requires explicit confirmation. Why: staff passwords must not be stored as recoverable plaintext.
+- Save teacher contact information through an admin-checked server function and synchronize linked profile names. Why: teacher records and sidebar identities must agree.
+- Use results-inbox helpers to restrict bulk publishing to selected visible submitted rows, scoped to the effective year. Why: filters must never publish hidden or previously reviewed classes.
+- Pass authorized short-lived photo URLs into shared transcript previews and PDF generators. Why: photos remain private and all transcript formats share portrait and stamp placement.

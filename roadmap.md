@@ -1,0 +1,30 @@
+# Roadmap
+- [x] Separate student portal and staff entrance
+- [x] Subject teacher → homeroom → admin workflow with restricted marks
+- [x] Detected section filters and Grade 12 transcript-only student view
+- [x] Original navy/emerald/gold roster styling and flexible transcript tables
+- [x] Verify portal, teacher workflow, and document downloads
+- [x] Staff sign-in, lock & idle timeout
+- [x] Students: roster, filters, add/edit with photo/camera, CSV/Excel import
+- [x] Marks entry (keyboard table + Excel import)
+- [x] Rosters (print + Excel)
+- [x] Grade 9–12 transcript (print/PDF, QR verification)
+- [x] Settings: school info, subjects, staff access, backups
+- [x] One login page with Admin / Teacher / Student tabs (no sign-up)
+- [x] Teachers: accounts, class assignment, enter marks, send results to admin
+- [x] Admin results inbox: approve (publish to students) / return
+- [x] Student result page: blue bordered card, annual average, rank
+- [x] Fix student import (multi-sheet class lists, auto codes)
+- [x] Load uploaded 2019 student list (11/12: A,B Natural · C Social) and 27 teachers
+- [x] Roster redesigned (not white) + PDF/ZIP report cards per student / class / school
+- [x] Student ID lockout: five failures / fifteen minutes
+- [x] Calm professional roster screen and PDF
+- [x] Standard, scholarship and combined transcript options, including student access
+- [x] Refined admin and teacher profile area
+- [x] Automatic Ethiopian year with historical/manual override
+- [x] Grade 12 transcripts only, excluded from roster/report-card exports
+- [ ] Teacher edit icons, complete information forms and safe combined password downloads
+- [ ] Results inbox filters and top-of-page selected publishing
+- [ ] Visible original roster emblem and contained master table
+- [ ] Transcript student photos and circular stamp in screen/print/PDF
+- [ ] Remove HPE/CIV from Grade 11–12 and verify changes

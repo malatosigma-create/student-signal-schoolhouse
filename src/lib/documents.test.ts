@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { consolidatedTranscript, ethiopianAcademicYear, hasRoster, ROSTER_GRADES, transcriptSchoolName } from "./documents";
+
+describe("school document rules", () => {
+  it("Grade 12 receives no roster while Grades 9–11 remain eligible", () => {
+    expect(ROSTER_GRADES).toEqual([9, 10, 11]);
+    expect([9, 10, 11, 12].map(hasRoster)).toEqual([true, true, true, false]);
+  });
+  it("only the scholarship name omits Special", () => {
+    expect(transcriptSchoolName("Burka Harbu Special Secondary School", true)).toBe("Burka Harbu Secondary School");
+    expect(transcriptSchoolName("Burka Harbu Special Secondary School", false)).toBe("Burka Harbu Special Secondary School");
+  });
+  it("detects the school's current Ethiopian year", () => {
+    expect(ethiopianAcademicYear(new Date("2026-12-01T02:14:00Z"))).toBe("2019 E.C.");
+  });
+  it("advances to 2020 on September 12 in the Gregorian pre-leap year", () => {
+    expect(ethiopianAcademicYear(new Date("2027-09-11T12:00:00Z"))).toBe("2019 E.C.");
+    expect(ethiopianAcademicYear(new Date("2027-09-12T00:00:00Z"))).toBe("2020 E.C.");
+  });
+  it("rolls over at Ethiopian midnight on an ordinary New Year", () => {
+    expect(ethiopianAcademicYear(new Date("2026-09-10T20:59:59Z"))).toBe("2018 E.C.");
+    expect(ethiopianAcademicYear(new Date("2026-09-10T21:00:00Z"))).toBe("2019 E.C.");
+  });
+});
+
+describe("Grade 12 download restrictions", () => {
+  const school = { name: "Burka Harbu Special Secondary School", local: "", principal: "", registrar: "" };
+  it("rejects a Grade 12 roster PDF", async () => {
+    const { rosterPdf } = await import("./pdf");
+    await expect(rosterPdf({ rows: [], subjects: [], period: "annual", grade: 12, section: "A", stream: "natural", academicYear: "2019 E.C.", passMark: 50, school })).rejects.toThrow("Grade 12 receives transcripts");
+  });
+});
+
+describe("transcript layout rules", () => {
+  it("standard always combines grades into one table", () => {
+    expect(consolidatedTranscript(false, "by-grade")).toBe(true);
+  });
+  it("scholarship allows consolidated or separate grade tables", () => {
+    expect(consolidatedTranscript(true, "consolidated")).toBe(true);
+    expect(consolidatedTranscript(true, "by-grade")).toBe(false);
+  });
+});
