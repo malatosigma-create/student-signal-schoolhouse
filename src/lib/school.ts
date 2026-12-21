@@ -24,8 +24,37 @@ export function hasStreams(grade: number): boolean {
   return grade >= 11;
 }
 
+/** Grades 9–10 only: replaced in Grades 11–12 by Agriculture and Web Design. */
+export const JUNIOR_ONLY_SUBJECTS = ["CIV", "HPE"];
+/** Grades 11–12 only, both streams. */
+export const SENIOR_ONLY_SUBJECTS = ["AGR", "WEB"];
+
+export type DefaultSubject = { code: string; name: string; grades: number[]; streams: Stream[]; passMark: number };
+
+/** The school's curriculum. Stream lists apply to Grades 11–12 only; an empty list means both streams. */
+export const DEFAULT_SUBJECTS: DefaultSubject[] = [
+  { code: "ENG", name: "English", grades: [9, 10, 11, 12], streams: [], passMark: 50 },
+  { code: "AFO", name: "Afan Oromo", grades: [9, 10, 11, 12], streams: [], passMark: 50 },
+  { code: "AMH", name: "Amharic", grades: [9, 10, 11, 12], streams: [], passMark: 50 },
+  { code: "MATH", name: "Mathematics", grades: [9, 10, 11, 12], streams: [], passMark: 50 },
+  { code: "PHY", name: "Physics", grades: [9, 10, 11, 12], streams: ["natural"], passMark: 50 },
+  { code: "CHEM", name: "Chemistry", grades: [9, 10, 11, 12], streams: ["natural"], passMark: 50 },
+  { code: "BIO", name: "Biology", grades: [9, 10, 11, 12], streams: ["natural"], passMark: 50 },
+  { code: "GEO", name: "Geography", grades: [9, 10, 11, 12], streams: ["social"], passMark: 50 },
+  { code: "HIST", name: "History", grades: [9, 10, 11, 12], streams: ["social"], passMark: 50 },
+  { code: "ECON", name: "Economics", grades: [9, 10, 11, 12], streams: ["social"], passMark: 50 },
+  { code: "ICT", name: "Information Technology", grades: [9, 10, 11, 12], streams: [], passMark: 50 },
+  { code: "CIV", name: "Civics & Ethical Education", grades: [9, 10], streams: [], passMark: 50 },
+  { code: "HPE", name: "Health & Physical Education", grades: [9, 10], streams: [], passMark: 50 },
+  { code: "AGR", name: "Agriculture", grades: [11, 12], streams: [], passMark: 50 },
+  { code: "WEB", name: "Web Design", grades: [11, 12], streams: [], passMark: 50 },
+];
+
 export function subjectAllowedInGrade(code: string, grade: number): boolean {
-  return grade < 11 || !["HPE", "CIV"].includes(code.toUpperCase());
+  const c = code.toUpperCase();
+  if (JUNIOR_ONLY_SUBJECTS.includes(c)) return grade < 11;
+  if (SENIOR_ONLY_SUBJECTS.includes(c)) return grade >= 11;
+  return true;
 }
 
 /** Subjects taught in a grade, for a stream (grades 9–10 take every subject listed for them). */

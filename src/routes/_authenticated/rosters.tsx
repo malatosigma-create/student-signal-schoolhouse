@@ -208,7 +208,7 @@ function RostersPage() {
       <div className="mt-6 overflow-x-auto rounded-lg print:mt-0 print:overflow-visible print:rounded-none">
         <article className="roster-sheet relative mx-auto w-full min-w-0 border border-border p-6 md:p-8 print:w-full print:min-w-0">
           <header className="relative flex items-center gap-4 border-b border-border pb-5">
-            <Emblem className="h-20 w-20 shrink-0 object-contain rounded-none ring-0" />
+            <Emblem className="h-20 w-20 shrink-0 rounded-full bg-paper object-cover ring-1 ring-gold/50 print:ring-paper-rule" />
             <div className="flex-1 text-center">
               <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{school.local}</p>
               <h2 className="font-sans text-xl font-semibold">{school.name}</h2>

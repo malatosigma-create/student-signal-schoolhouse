@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MyResultRouteImport } from './routes/my-result'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StudentPortalRouteImport } from './routes/student-portal'
+import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMarksRouteImport } from './routes/_authenticated/marks'
 import { Route as AuthenticatedResultsRouteImport } from './routes/_authenticated/results'
@@ -25,6 +26,7 @@ import { Route as AuthenticatedTeachersRouteImport } from './routes/_authenticat
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 import { Route as AuthenticatedTranscriptsIndexRouteImport } from './routes/_authenticated/transcripts.index'
 import { Route as AuthenticatedTranscriptsStudentIdRouteImport } from './routes/_authenticated/transcripts.$studentId'
+import { Route as AuthenticatedTranscriptsHistoryRouteImport } from './routes/_authenticated/transcripts.history'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -54,6 +56,11 @@ const StudentPortalRoute = StudentPortalRouteImport.update({
   id: '/student-portal',
   path: '/student-portal',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
@@ -107,6 +114,12 @@ const AuthenticatedTranscriptsStudentIdRoute =
     path: '/transcripts/$studentId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTranscriptsHistoryRoute =
+  AuthenticatedTranscriptsHistoryRouteImport.update({
+    id: '/transcripts/history',
+    path: '/transcripts/history',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -114,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/my-result': typeof MyResultRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/marks': typeof AuthenticatedMarksRoute
   '/results': typeof AuthenticatedResultsRoute
@@ -123,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/teachers': typeof AuthenticatedTeachersRoute
   '/verify/$token': typeof VerifyTokenRoute
   '/transcripts/$studentId': typeof AuthenticatedTranscriptsStudentIdRoute
+  '/transcripts/history': typeof AuthenticatedTranscriptsHistoryRoute
   '/transcripts/': typeof AuthenticatedTranscriptsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -131,6 +146,7 @@ export interface FileRoutesByTo {
   '/my-result': typeof MyResultRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
+  '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/marks': typeof AuthenticatedMarksRoute
   '/results': typeof AuthenticatedResultsRoute
@@ -140,6 +156,7 @@ export interface FileRoutesByTo {
   '/teachers': typeof AuthenticatedTeachersRoute
   '/verify/$token': typeof VerifyTokenRoute
   '/transcripts/$studentId': typeof AuthenticatedTranscriptsStudentIdRoute
+  '/transcripts/history': typeof AuthenticatedTranscriptsHistoryRoute
   '/transcripts': typeof AuthenticatedTranscriptsIndexRoute
 }
 export interface FileRoutesById {
@@ -150,6 +167,7 @@ export interface FileRoutesById {
   '/my-result': typeof MyResultRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
+  '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/marks': typeof AuthenticatedMarksRoute
   '/_authenticated/results': typeof AuthenticatedResultsRoute
@@ -159,6 +177,7 @@ export interface FileRoutesById {
   '/_authenticated/teachers': typeof AuthenticatedTeachersRoute
   '/verify/$token': typeof VerifyTokenRoute
   '/_authenticated/transcripts/$studentId': typeof AuthenticatedTranscriptsStudentIdRoute
+  '/_authenticated/transcripts/history': typeof AuthenticatedTranscriptsHistoryRoute
   '/_authenticated/transcripts/': typeof AuthenticatedTranscriptsIndexRoute
 }
 export interface FileRouteTypes {
@@ -169,6 +188,7 @@ export interface FileRouteTypes {
     | '/my-result'
     | '/reset-password'
     | '/student-portal'
+    | '/analytics'
     | '/dashboard'
     | '/marks'
     | '/results'
@@ -178,6 +198,7 @@ export interface FileRouteTypes {
     | '/teachers'
     | '/verify/$token'
     | '/transcripts/$studentId'
+    | '/transcripts/history'
     | '/transcripts/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -186,6 +207,7 @@ export interface FileRouteTypes {
     | '/my-result'
     | '/reset-password'
     | '/student-portal'
+    | '/analytics'
     | '/dashboard'
     | '/marks'
     | '/results'
@@ -195,6 +217,7 @@ export interface FileRouteTypes {
     | '/teachers'
     | '/verify/$token'
     | '/transcripts/$studentId'
+    | '/transcripts/history'
     | '/transcripts'
   id:
     | '__root__'
@@ -204,6 +227,7 @@ export interface FileRouteTypes {
     | '/my-result'
     | '/reset-password'
     | '/student-portal'
+    | '/_authenticated/analytics'
     | '/_authenticated/dashboard'
     | '/_authenticated/marks'
     | '/_authenticated/results'
@@ -213,6 +237,7 @@ export interface FileRouteTypes {
     | '/_authenticated/teachers'
     | '/verify/$token'
     | '/_authenticated/transcripts/$studentId'
+    | '/_authenticated/transcripts/history'
     | '/_authenticated/transcripts/'
   fileRoutesById: FileRoutesById
 }
@@ -269,6 +294,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/student-portal'
       preLoaderRoute: typeof StudentPortalRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/analytics': {
+      id: '/_authenticated/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AuthenticatedAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
@@ -340,10 +372,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTranscriptsStudentIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/transcripts/history': {
+      id: '/_authenticated/transcripts/history'
+      path: '/transcripts/history'
+      fullPath: '/transcripts/history'
+      preLoaderRoute: typeof AuthenticatedTranscriptsHistoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedMarksRoute: typeof AuthenticatedMarksRoute
   AuthenticatedResultsRoute: typeof AuthenticatedResultsRoute
@@ -352,10 +392,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStudentsRoute: typeof AuthenticatedStudentsRoute
   AuthenticatedTeachersRoute: typeof AuthenticatedTeachersRoute
   AuthenticatedTranscriptsStudentIdRoute: typeof AuthenticatedTranscriptsStudentIdRoute
+  AuthenticatedTranscriptsHistoryRoute: typeof AuthenticatedTranscriptsHistoryRoute
   AuthenticatedTranscriptsIndexRoute: typeof AuthenticatedTranscriptsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedMarksRoute: AuthenticatedMarksRoute,
   AuthenticatedResultsRoute: AuthenticatedResultsRoute,
@@ -365,6 +407,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTeachersRoute: AuthenticatedTeachersRoute,
   AuthenticatedTranscriptsStudentIdRoute:
     AuthenticatedTranscriptsStudentIdRoute,
+  AuthenticatedTranscriptsHistoryRoute: AuthenticatedTranscriptsHistoryRoute,
   AuthenticatedTranscriptsIndexRoute: AuthenticatedTranscriptsIndexRoute,
 }
 

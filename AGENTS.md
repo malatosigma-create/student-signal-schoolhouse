@@ -41,10 +41,14 @@ use the editor.
 - Resolve the effective year through `current_school_year()` for staff settings and portal reads; retain historical marks and use current-year filtering for marks entry and rosters. Why: rollover must agree with teacher permissions without rewriting old results.
 - Keep roster/report-card eligibility in `src/lib/documents.ts` and enforce it in export generators as well as selectors. Why: alternate download paths must follow the same document policy.
 - Student entrances are `/` and `/student-portal`; `/auth` is staff-only presentation, with existing authentication and database permissions as the security boundary. Why: separate links do not grant or protect privileges.
-- Standard transcript tables are consolidated; scholarship layout is an independent option shared by preview and PDF through `documents.ts`. Why: format and layout must agree in every export.
+- Standard transcripts use the official four grade tables (2×2); only scholarship may choose one consolidated table, decided by `documents.ts` for preview and PDF alike. Why: format and layout must agree in every export.
 
 - Detect student section choices from enrollment records through `student-filters.ts`, resetting section when grade changes. Why: static sections produce empty and misleading filters.
 - Keep generated teacher credentials only in page memory; combined exports reuse them, and replacing unrecoverable existing passwords requires explicit confirmation. Why: staff passwords must not be stored as recoverable plaintext.
 - Save teacher contact information through an admin-checked server function and synchronize linked profile names. Why: teacher records and sidebar identities must agree.
 - Use results-inbox helpers to restrict bulk publishing to selected visible submitted rows, scoped to the effective year. Why: filters must never publish hidden or previously reviewed classes.
 - Pass authorized short-lived photo URLs into shared transcript previews and PDF generators. Why: photos remain private and all transcript formats share portrait and stamp placement.
+- Curriculum grade limits (`CIV`/`HPE` Grades 9–10, `AGR`/`WEB` Grades 11–12) are enforced by `subjectAllowedInGrade` in `src/lib/school.ts` on top of each subject's stored grades. Why: marks entry, rosters and transcripts must agree even if a subject row is edited.
+- Office-entered historical marks go through `src/lib/history.ts` (parsing, academic years) and `history-store.ts` (saving); existing marks keep their academic year. Why: the database refuses to move a mark to another year.
+- Analytics figures are computed from `src/lib/analytics.ts` over rows the signed-in user may read; no separate grading math. Why: dashboards must agree with rosters and transcripts, and database permissions scope each role.
+- Staff accounts are created only through admin server functions; public sign-up is off and new accounts get no role automatically. Why: a role-less or self-made admin account must not be possible.

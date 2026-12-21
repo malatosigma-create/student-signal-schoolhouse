@@ -3,6 +3,7 @@ import { displayLogin } from "@/lib/login";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  BarChart3,
   BookOpenCheck,
   Inbox,
   Presentation,
@@ -37,6 +38,7 @@ const NAV = [
   { to: "/results", label: "Results Inbox", icon: Inbox, access: "all" },
   { to: "/rosters", label: "Rosters & Report Cards", icon: BookOpenCheck, access: "all" },
   { to: "/transcripts", label: "Transcripts", icon: GraduationCap, access: "staff" },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, access: "all" },
   { to: "/settings", label: "Settings & Backup", icon: Settings, access: "staff" },
 ] as const satisfies readonly { to: string; label: string; icon: unknown; access: Access }[];
 

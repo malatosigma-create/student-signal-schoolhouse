@@ -1,14 +1,14 @@
 [
-  {"capability":"code","source":"brightfolio-student-records-main.zip (TanStack Start)","outcome":"migrate","status":"pending","next_action":"Copy app source into project, keep target TanStack versions"},
-  {"capability":"schema","source":"drizzle/migrations 0000-0007","outcome":"migrate","status":"pending","next_action":"Recreate tables, policies, functions in Lovable Cloud"},
-  {"capability":"records","source":"database.zip (12 semicolon CSV exports)","outcome":"migrate","status":"pending","next_action":"Filter, then import in dependency order and verify counts"},
-  {"capability":"auth identities","source":"profiles/user_roles/teachers exports (28 staff)","outcome":"migrate","status":"pending","next_action":"Recreate staff accounts mapped to original IDs; passwords do not carry over"},
-  {"capability":"authorization","source":"user_roles + RLS + workflow RPCs","outcome":"migrate","status":"pending","next_action":"Recreate with schema; verify per-role access"},
-  {"capability":"uploaded file bytes","source":"student-photos storage bucket","outcome":"migrate","status":"pending","next_action":"Create private bucket; photo files were not in the export"},
-  {"capability":"external providers","source":"none detected (emblem images on Lovable CDN)","outcome":"preserve","status":"pending","next_action":"Confirm emblem asset URLs still load"},
-  {"capability":"public endpoints","source":"/verify/$token, student portal server functions","outcome":"migrate","status":"pending","next_action":"Verify after import"},
+  {"capability":"code","source":"brightfolio-student-records-main.zip (TanStack Start)","outcome":"migrate","status":"verified","next_action":""},
+  {"capability":"schema","source":"drizzle/migrations 0000-0007","outcome":"migrate","status":"verified","next_action":""},
+  {"capability":"records","source":"database.zip (12 CSV exports)","outcome":"migrate","status":"verified","next_action":"Counts match: 364 students and result passwords, 27 teachers, 27 class assignments, 13 subjects (+AGR, WEB), 3 submissions, settings; marks, subject submissions and subject assignments were empty in the export"},
+  {"capability":"auth identities","source":"profiles/user_roles/teachers exports (29 staff)","outcome":"migrate","status":"verified","next_action":"Accounts recreated with original IDs; admin has a temporary password; registrar and teachers need new passwords from the admin (Teachers page / reset)"},
+  {"capability":"authorization","source":"user_roles + RLS + workflow RPCs","outcome":"migrate","status":"verified","next_action":"Admin and homeroom-teacher access checked in browser; subject-teacher path not exercised (no subject assignments in export)"},
+  {"capability":"uploaded file bytes","source":"student-photos storage bucket","outcome":"migrate","status":"pending","next_action":"Bucket and access rules exist; 1 student references a photo file that was not in the export"},
+  {"capability":"external providers","source":"emblem images on Lovable CDN of the old project","outcome":"replace","status":"verified","next_action":"Emblem rebuilt from the transcript PDF; replace with the original artwork if the user supplies it"},
+  {"capability":"public endpoints","source":"/verify/$token, student portal server functions","outcome":"migrate","status":"partial","next_action":"Student portal verified; QR verify page not opened in this session"},
   {"capability":"callbacks/webhooks/schedules","source":"none detected","outcome":"none","status":"verified","next_action":""},
-  {"capability":"secrets","source":"only platform-managed database keys","outcome":"replace","status":"pending","next_action":"Use this project's Lovable Cloud keys"},
-  {"capability":"cutover","source":"old project buadvcwlwztlctcqbrmd","outcome":"migrate","status":"pending","next_action":"User switches staff and students to the new address after checks"},
-  {"capability":"verification","source":"vitest suite + browser checks","outcome":"migrate","status":"pending","next_action":"Run tests, check staff and student flows"}
+  {"capability":"secrets","source":"only platform-managed database keys","outcome":"replace","status":"verified","next_action":""},
+  {"capability":"cutover","source":"old project","outcome":"migrate","status":"pending","next_action":"Publish this project and give staff and students the new address"},
+  {"capability":"verification","source":"vitest suite + browser checks","outcome":"migrate","status":"verified","next_action":"63 unit tests pass; src/test/student-security.sql not re-run here (lockout rules were checked by the schema's built-in regression block)"}
 ]

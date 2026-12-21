@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consolidatedTranscript, ethiopianAcademicYear, hasRoster, ROSTER_GRADES, transcriptSchoolName } from "./documents";
+import { consolidatedTranscript, ethiopianAcademicYear, grade12PortalStage, hasRoster, ROSTER_GRADES, transcriptSchoolName } from "./documents";
 
 describe("school document rules", () => {
   it("Grade 12 receives no roster while Grades 9–11 remain eligible", () => {
@@ -32,11 +32,24 @@ describe("Grade 12 download restrictions", () => {
 });
 
 describe("transcript layout rules", () => {
-  it("standard always combines grades into one table", () => {
-    expect(consolidatedTranscript(false, "by-grade")).toBe(true);
+  it("standard always uses the official four grade tables", () => {
+    expect(consolidatedTranscript(false, "consolidated")).toBe(false);
+    expect(consolidatedTranscript(false, "by-grade")).toBe(false);
   });
-  it("scholarship allows consolidated or separate grade tables", () => {
+  it("scholarship allows one table or separate grade tables", () => {
     expect(consolidatedTranscript(true, "consolidated")).toBe(true);
     expect(consolidatedTranscript(true, "by-grade")).toBe(false);
+  });
+});
+
+describe("Grade 12 student portal stages", () => {
+  it("shows nothing before Semester I is published", () => {
+    expect(grade12PortalStage({ sem1: false, sem2: false })).toBe("pending");
+  });
+  it("shows the Semester I report card once Semester I is published", () => {
+    expect(grade12PortalStage({ sem1: true, sem2: false })).toBe("semester1");
+  });
+  it("switches to the 4-year transcript once Semester II is published", () => {
+    expect(grade12PortalStage({ sem1: true, sem2: true })).toBe("transcript");
   });
 });

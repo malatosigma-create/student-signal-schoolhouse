@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { computeClassResults, computeTranscript, publishedMarks, reportCards, type ReportCard, type Transcript } from "./results";
+import { computeClassResults, computeTranscript, publishedMarks, reportCards, studentVisibleMarks, type ReportCard, type Transcript } from "./results";
+import { grade12PortalStage } from "./documents";
 import { fetchAll, subjectsFor, type Mark, type Student } from "./school";
 
 export type PortalResult =
@@ -10,6 +11,7 @@ export type PortalResult =
       pastYears: { grade: number; annualAverage: number }[];
       cumulativeAverage: number | null;
       transcript: Transcript;
+      enrollment: { admission_number: string | null; date_of_birth: string | null; admission_date: string | null };
       verificationToken: string;
       photoUrl: string | null;
       school: { name: string; local: string; principal: string; registrar: string };
@@ -84,7 +86,9 @@ export const getMyResult = createServerFn({ method: "POST" })
     const { data: approvals, error: approvalsError } = await db.from("result_submissions").select("grade,semester,academic_year").eq("section", student.section).eq("status", "approved").order("grade").limit(1000);
     if (approvalsError) return { ok: false, error: "Results are temporarily unavailable." };
     const approved = new Set((approvals ?? []).map((a) => `${a.grade}|${a.semester}|${a.academic_year}`));
-    const transcript = computeTranscript(student, allSubjects, ownMarks.filter((m) => approved.has(`${m.grade}|${m.semester}|${m.academic_year}`)));
+    // Grade 12 students receive their 4-year transcript only once Semester II is published.
+    const transcriptReady = student.grade < 12 || grade12PortalStage(published) === "transcript";
+    const transcript = computeTranscript(student, allSubjects, transcriptReady ? studentVisibleMarks(ownMarks, student.grade, resultYear, approved) : []);
     const pastYears = transcript.years
       .filter((y) => y.grade < student.grade && y.annualAverage !== null)
       .flatMap((y) => y.annualAverage === null ? [] : [{ grade: y.grade, annualAverage: y.annualAverage }]);
@@ -105,6 +109,7 @@ export const getMyResult = createServerFn({ method: "POST" })
       pastYears,
       cumulativeAverage: transcript.cumulativeAverage,
       transcript,
+      enrollment: { admission_number: student.admission_number, date_of_birth: student.date_of_birth, admission_date: student.admission_date },
       verificationToken: student.verification_token,
       photoUrl,
       school: {

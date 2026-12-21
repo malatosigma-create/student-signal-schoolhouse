@@ -27,6 +27,21 @@ export function letterGrade(score: number): LetterGrade {
   return { letter: row.letter, points: row.points };
 }
 
+/** Printed legend, e.g. "A+ 90–100 · A 85–89 · … · F 0–39. Pass mark 50." */
+export function gradeScaleNote(passMark: number): string {
+  const parts = SCALE.map((g, i) => `${g.letter} ${g.min}–${i === 0 ? 100 : (SCALE[i - 1]?.min ?? 101) - 1}`);
+  return `${parts.join(" · ")}. Pass mark ${passMark}.`;
+}
+
+export type GradeBand = "A" | "B" | "C" | "D" | "F";
+export const GRADE_BANDS: GradeBand[] = ["A", "B", "C", "D", "F"];
+
+/** Letter family of a score: A+/A/A- are band A, and so on. */
+export function gradeBand(score: number): GradeBand {
+  const first = letterGrade(score).letter.charAt(0);
+  return first === "A" || first === "B" || first === "C" || first === "D" ? first : "F";
+}
+
 export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }

@@ -49,3 +49,10 @@ describe("grading rules", () => {
     ]);
   });
 });
+
+describe("printed grading scale", () => {
+  it("matches the legend on the official transcript", async () => {
+    const { gradeScaleNote } = await import("./grading");
+    expect(gradeScaleNote(50)).toBe("A+ 90–100 · A 85–89 · A- 80–84 · B+ 75–79 · B 70–74 · B- 65–69 · C+ 60–64 · C 50–59 · C- 45–49 · D 40–44 · F 0–39. Pass mark 50.");
+  });
+});

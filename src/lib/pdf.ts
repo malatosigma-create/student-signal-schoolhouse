@@ -4,10 +4,10 @@
  */
 import emblemBadge from "@/assets/emblem.jpg.asset.json";
 import emblemInk from "@/assets/emblem-ink.png.asset.json";
-import { GRADE_SCALE } from "./grading";
+import { GRADE_SCALE, gradeScaleNote, graduationRemark } from "./grading";
 import { fmt, ordinal, type ClassResultRow, type Period, type ReportCard } from "./results";
 import { classLabel, genderLabel, streamLabel, type Subject } from "./school";
-import { consolidatedTranscript, hasRoster, transcriptSchoolName } from "./documents";
+import { consolidatedTranscript, hasRoster, LOCAL_HEADLINE, transcriptSchoolName } from "./documents";
 import type { TranscriptDocumentProps } from "@/components/app/TranscriptDocument";
 
 type RGB = [number, number, number];
@@ -21,6 +21,7 @@ const RED: RGB = [198, 40, 40];
 const GREEN: RGB = [21, 128, 61];
 const INK: RGB = [17, 24, 39];
 const MUTED: RGB = [100, 116, 139];
+const GOLD_INK: RGB = [150, 112, 20];
 
 export type DocSchool = { name: string; local: string; principal: string; registrar: string };
 
@@ -41,9 +42,32 @@ async function rasterize(url: string, size: number, type: "image/jpeg" | "image/
   return c.toDataURL(type, 0.85);
 }
 
+/** The emblem as a round badge with transparent corners, so it sits cleanly on white paper and on the navy banner. */
+async function circularBadge(url: string, size: number): Promise<string> {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Image conversion is unavailable");
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, size, size);
+  const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+  const w = img.naturalWidth * scale;
+  const h = img.naturalHeight * scale;
+  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  return c.toDataURL("image/png");
+}
+
 function loadImages(): Promise<Images> {
   imagesPromise ??= Promise.all([
-    rasterize(emblemBadge.url, 260, "image/jpeg"),
+    circularBadge(emblemBadge.url, 320),
     rasterize(emblemInk.url, 300, "image/png"),
   ]).then(([badge, ink]) => ({ badge, ink }));
   return imagesPromise;
@@ -106,7 +130,10 @@ function banner(doc: Doc, img: Images, school: DocSchool, title: string, sub: st
   doc.roundedRect(x, 13, bw, 33, 2.5, 2.5, "F");
   doc.setFillColor(...BLUE);
   doc.rect(x, 43.5, bw, 2.5, "F");
-  doc.addImage(img.badge, "JPEG", x + 4, 15, 27, 27, "badge", "FAST");
+  doc.addImage(img.badge, "PNG", x + 4, 15, 27, 27, "badge", "FAST");
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.4);
+  doc.circle(x + 17.5, 28.5, 13.5);
   const cx = w / 2;
   doc.setTextColor(...SKY);
   doc.setFont("helvetica", "normal");
@@ -461,7 +488,12 @@ function quietFrame(doc: Doc, palette: DocumentPalette) {
 
 function quietBanner(doc: Doc, img: Images, name: string, title: string, sub: string, palette: DocumentPalette, emblem: boolean, originalBadge = false) {
   const w = doc.internal.pageSize.getWidth();
-  if (emblem) doc.addImage(originalBadge ? img.badge : img.ink, originalBadge ? "JPEG" : "PNG", 15, 15, 22, 22, originalBadge ? "original-badge" : "quiet-ink", "FAST");
+  if (emblem) doc.addImage(originalBadge ? img.badge : img.ink, "PNG", 15, 15, 22, 22, originalBadge ? "badge" : "quiet-ink", "FAST");
+  if (emblem && originalBadge) {
+    doc.setDrawColor(...palette.rule);
+    doc.setLineWidth(0.3);
+    doc.circle(26, 26, 11);
+  }
   doc.setTextColor(...palette.accent);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
@@ -481,93 +513,195 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
   const palette = documentPalette();
   const doc = new lib.jsPDF({ unit: "mm", format: "a4", compress: true });
   const variants = input.format === "combined" ? [false, true] : [input.format === "scholarship"];
-  const qrImage = input.verifyUrl ? await qr.toDataURL(input.verifyUrl, { width: 200, margin: 0 }) : null;
+  const qrImage = input.verifyUrl ? await qr.toDataURL(input.verifyUrl, { width: 240, margin: 0 }) : null;
   const photo = input.photoUrl ? await portraitImage(input.photoUrl) : null;
+  const W = 210;
+  const L = 12;
+  const R = W - 12;
+  const issued = new Date();
   for (const [index, scholarship] of variants.entries()) {
     if (index) doc.addPage();
     const { student, transcript, school } = input;
     const name = transcriptSchoolName(school.name, scholarship);
-    quietFrame(doc, palette);
-    quietBanner(doc, img, name, scholarship ? "ACADEMIC TRANSCRIPT - SCHOLARSHIP APPLICATIONS" : "OFFICIAL ACADEMIC TRANSCRIPT", "Secondary school cumulative record - Grades 9-12", palette, !scholarship);
-    doc.setFontSize(9);
-    doc.setTextColor(...palette.ink);
-    doc.setFont("helvetica", "bold");
-    doc.text(doc.splitTextToSize(student.full_name, 125), 14, 50);
+
+    // Header
+    if (!scholarship) doc.addImage(img.ink, "PNG", L, 10, 24, 24, "quiet-ink", "FAST");
+    const cx = W / 2;
+    // The standard header is centred in the space to the right of the emblem.
+    const hx = scholarship ? cx : (L + 26 + R) / 2;
+    if (!scholarship) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...palette.muted);
+      doc.text((school.local || LOCAL_HEADLINE).toUpperCase().split("").join(" "), hx, 14, { align: "center" });
+    }
+    doc.setFont("times", "bold");
+    doc.setFontSize(scholarship ? 18 : 16);
+    doc.setTextColor(...palette.accent);
+    doc.text(name.toUpperCase(), hx, 22, { align: "center" });
+    doc.setFontSize(12.5);
+    doc.setTextColor(...GOLD_INK);
+    doc.text(scholarship ? "Academic Transcript - Grades 9 - 12" : "Official Academic Transcript - Grades 9 - 12", hx, 29, { align: "center" });
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text(`Student ID: ${student.student_code}   |   ${genderLabel(student.gender)}   |   Grade ${student.grade}${student.section}`, 14, 57);
-    doc.text(`Stream: ${streamLabel(student.stream)}`, 14, 62);
-    doc.setDrawColor(...palette.rule);
-    doc.rect(173, 46, 23, 28);
-    if (photo) doc.addImage(photo, "PNG", 173, 46, 23, 28);
-    else { doc.setFontSize(7); doc.text("Student photo", 184.5, 61, { align: "center" }); }
-    if (qrImage) doc.addImage(qrImage, "PNG", 150, 50, 17, 17);
-    const baseStyles = { font: "helvetica", fontSize: 8, cellPadding: 1.5, lineColor: palette.rule, lineWidth: 0.15, textColor: palette.ink };
-    const headStyles = { fillColor: palette.tint, textColor: palette.accent, fontStyle: "bold" as const };
-    let bottom = 80;
+    doc.setFontSize(8.5);
+    doc.setTextColor(...palette.muted);
+    doc.text("Secondary School Cumulative Record", hx, 34, { align: "center" });
+    doc.setDrawColor(...palette.accent);
+    doc.setLineWidth(0.6);
+    doc.line(L, 38, R, 38);
+
+    // Student identification: photo, details, QR
+    const top = 42;
+    doc.setDrawColor(...palette.accent);
+    doc.setLineWidth(0.25);
+    doc.setFillColor(...palette.tint);
+    doc.rect(L, top, 23, 28, "FD");
+    if (photo) doc.addImage(photo, "PNG", L, top, 23, 28);
+    else {
+      doc.setDrawColor(...palette.muted);
+      doc.setLineWidth(0.5);
+      doc.circle(L + 11.5, top + 11, 3.2);
+      doc.ellipse(L + 11.5, top + 20.5, 5.5, 3.6);
+    }
+    const info = (label: string, value: string, x: number, y: number, big = false) => {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(6);
+      doc.setTextColor(...palette.muted);
+      doc.text(label.toUpperCase(), x, y);
+      doc.setFont(big ? "times" : "helvetica", "bold");
+      doc.setFontSize(big ? 12 : 9);
+      doc.setTextColor(...palette.ink);
+      doc.text(doc.splitTextToSize(value, big ? 120 : 55)[0] ?? "", x, y + (big ? 4.6 : 3.8));
+    };
+    const c1 = L + 28;
+    const c2 = c1 + 62;
+    info("Full legal name", student.full_name, c1, top + 2.5, true);
+    info("Student ID", student.student_code, c1, top + 12);
+    info("Admission No.", student.admission_number || "-", c2, top + 12);
+    info("Sex", genderLabel(student.gender), c1, top + 19.5);
+    info("Date of birth", student.date_of_birth || "-", c2, top + 19.5);
+    info("Stream", streamLabel(student.stream), c1, top + 27);
+    info("Admission date", student.admission_date || "-", c2, top + 27);
+    if (qrImage) {
+      doc.addImage(qrImage, "PNG", R - 22, top + 1, 22, 22);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(5.5);
+      doc.setTextColor(...palette.muted);
+      doc.text("SCAN TO VERIFY", R - 11, top + 26.5, { align: "center" });
+    }
+
+    const baseStyles = { font: "helvetica", fontSize: 7, cellPadding: { top: 0.75, bottom: 0.75, left: 1.4, right: 1.4 }, lineColor: palette.accent, lineWidth: 0.12, textColor: palette.ink };
+    const headStyles = { fillColor: palette.accent, textColor: [255, 255, 255] as RGB, fontStyle: "bold" as const };
+    const bold = (d: { section: string; row: { index: number }; table: { body: unknown[] }; cell: { styles: { fontStyle: string } } }) => {
+      if (d.section === "body" && d.row.index === d.table.body.length - 1) d.cell.styles.fontStyle = "bold";
+    };
+    let bottom = 79;
     if (consolidatedTranscript(scholarship, input.scholarshipLayout)) {
       const subjects = [...new Map(transcript.years.flatMap((y) => y.rows.map((r) => [r.subject.id, r.subject] as const))).values()];
       lib.autoTable(doc, {
-        startY: 80, margin: { left: 14, right: 14 }, theme: "grid",
-        head: [["Subject", ...transcript.years.flatMap((y) => scholarship ? [`Grade ${y.grade}\n${y.academicYear || "-"}`] : [`G${y.grade} I`, `G${y.grade} II`, `G${y.grade} Avg`, `G${y.grade} Gr`])]],
-        body: subjects.map((s) => [s.name, ...transcript.years.flatMap((y) => { const r = y.rows.find((r) => r.subject.id === s.id); return scholarship ? [n(r?.annual)] : [n(r?.sem1), n(r?.sem2), n(r?.annual), r?.letter ?? "-"]; })]),
-        foot: [["Average", ...transcript.years.flatMap((y) => scholarship ? [n(y.annualAverage, 2)] : [n(y.sem1Average, 2), n(y.sem2Average, 2), n(y.annualAverage, 2), ""])]],
-        styles: { ...baseStyles, fontSize: scholarship ? 8 : 5.8, cellPadding: scholarship ? 1.5 : 0.8, halign: "center" }, headStyles, footStyles: headStyles,
-        columnStyles: { 0: { halign: "left", cellWidth: 40 } },
+        startY: 79, margin: { left: L, right: W - R }, theme: "grid",
+        head: [["Subject", ...transcript.years.map((y) => `Grade ${y.grade}${y.academicYear ? `\n${y.academicYear}` : ""}`)]],
+        body: [
+          ...subjects.map((s) => [s.name, ...transcript.years.map((y) => n(y.rows.find((r) => r.subject.id === s.id)?.annual))]),
+          ["Average", ...transcript.years.map((y) => n(y.annualAverage, 2))],
+        ],
+        styles: { ...baseStyles, fontSize: 8, halign: "center" }, headStyles, alternateRowStyles: { fillColor: palette.tint },
+        columnStyles: { 0: { halign: "left", cellWidth: 62 } },
+        didParseCell: bold,
       });
       bottom = finalY(doc);
     } else {
-      let top = 80;
-      let rowBottom = top;
+      let rowTop = 79;
+      let rowBottom = rowTop;
+      const colW = (R - L - 6) / 2;
       for (const [i, year] of transcript.years.entries()) {
-        if (i > 0 && i % 2 === 0) top = rowBottom + 10;
-        const x = i % 2 === 0 ? 14 : 109;
-        doc.setFont("helvetica", "bold");
+        if (i > 0 && i % 2 === 0) rowTop = rowBottom + 4;
+        const x = i % 2 === 0 ? L : L + colW + 6;
+        doc.setFont("times", "bold");
+        doc.setFontSize(10.5);
         doc.setTextColor(...palette.accent);
-        doc.text(`Grade ${year.grade}   ${year.academicYear}`, x, top - 2);
+        doc.text(`Grade ${year.grade}`, x, rowTop + 3);
+        if (year.academicYear) {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(6.5);
+          doc.setTextColor(...palette.muted);
+          doc.text(year.academicYear, x + colW, rowTop + 3, { align: "right" });
+        }
+        doc.setDrawColor(...palette.accent);
+        doc.setLineWidth(0.3);
+        doc.line(x, rowTop + 4.2, x + colW, rowTop + 4.2);
         lib.autoTable(doc, {
-          startY: top, margin: { left: x, right: 14, bottom: 45 }, tableWidth: 87, theme: "grid",
-          head: [["Subject", "I", "II", "Avg", "Gr"]],
-          body: year.rows.map((r) => [r.subject.name, n(r.sem1), n(r.sem2), n(r.annual), r.letter ?? "-"]),
-          foot: [["Average", n(year.sem1Average, 2), n(year.sem2Average, 2), n(year.annualAverage, 2), ""]],
-          styles: { ...baseStyles, fontSize: 6.8, cellPadding: 0.9 }, headStyles, footStyles: headStyles,
-          columnStyles: { 0: { cellWidth: 43 }, 1: { halign: "center" }, 2: { halign: "center" }, 3: { halign: "center" }, 4: { halign: "center" } },
+          startY: rowTop + 5.4, margin: { left: x, right: 12, bottom: 12 }, tableWidth: colW, theme: "grid",
+          head: [["Subject", "Sem I", "Sem II", "Avg", "Gr"]],
+          body: [
+            ...year.rows.map((r) => [r.subject.name, n(r.sem1), n(r.sem2), n(r.annual), r.letter ?? "-"]),
+            ["Average", n(year.sem1Average, 2), n(year.sem2Average, 2), n(year.annualAverage, 2), "-"],
+          ],
+          styles: { ...baseStyles, halign: "center" }, headStyles, alternateRowStyles: { fillColor: palette.tint },
+          columnStyles: { 0: { halign: "left", cellWidth: colW - 4 * 11 }, 1: { cellWidth: 11 }, 2: { cellWidth: 11 }, 3: { cellWidth: 11 }, 4: { cellWidth: 11 } },
+          didParseCell: bold,
         });
         rowBottom = Math.max(rowBottom, finalY(doc));
         bottom = rowBottom;
       }
     }
-    if (bottom > 231) { doc.addPage(); quietFrame(doc, palette); bottom = 18; }
+    if (bottom > 228) { doc.addPage(); bottom = 14; }
+
+    // Summary bar: eight columns
+    const annual = (g: number) => n(transcript.years.find((y) => y.grade === g)?.annualAverage, 2);
     lib.autoTable(doc, {
-      startY: bottom + 6, margin: { left: 14, right: 14 }, theme: "grid",
-      head: [["Cumulative average", "GPA (4.0)", "Cumulative class rank", "Years recorded"]],
-      body: [[n(transcript.cumulativeAverage, 2), n(transcript.gpa, 2), input.rank?.rank ? `${input.rank.rank} / ${input.rank.of}` : "-", `${transcript.yearsCompleted} / 4`]],
-      styles: { ...baseStyles, halign: "center" }, headStyles,
+      startY: bottom + 4, margin: { left: L, right: W - R }, theme: "grid",
+      head: [["GRADE 9", "GRADE 10", "GRADE 11", "GRADE 12", "CUMULATIVE AVG", "GPA (4.0)", "RANK", "YEARS"]],
+      body: [[annual(9), annual(10), annual(11), annual(12), n(transcript.cumulativeAverage, 2), n(transcript.gpa, 2), input.rank?.rank ? `${input.rank.rank} / ${input.rank.of}` : "-", `${transcript.yearsCompleted} / 4`]],
+      styles: { ...baseStyles, fontSize: 9, halign: "center", fontStyle: "bold", textColor: palette.accent, cellPadding: 1.4 },
+      headStyles: { fillColor: [255, 255, 255] as RGB, textColor: palette.muted, fontStyle: "normal", fontSize: 6 },
+      didParseCell: (d) => { if (d.column.index >= 4 && d.column.index <= 6) d.cell.styles.fillColor = palette.tint; },
     });
-    let y = finalY(doc) + 6;
-    doc.setTextColor(...palette.muted);
+    let y = finalY(doc) + 5;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...palette.ink);
+    doc.text("Remark:", L, y);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.5);
-    const scale = `Scale (out of 100): ${GRADE_SCALE.map((g) => `${g.letter} >=${g.min}`).join("; ")}. Pass mark: ${input.passMark}.`;
-    doc.text(doc.splitTextToSize(scale, 182), 14, y);
-    y += 8;
-    doc.text("Annual average = mean of semester averages; cumulative average = mean of annual averages.", 14, y);
-    if (transcript.yearsCompleted < 4) doc.text(`Record in progress: ${transcript.yearsCompleted} of 4 years recorded.`, 14, y + 5);
-    const signY = Math.min(272, Math.max(255, y + 20));
-    for (const [i, label] of ["Registrar", "Official stamp", "Principal"].entries()) {
-      const x = 17 + i * 63;
-      doc.setDrawColor(...palette.rule);
-      if (i === 1) {
-        doc.circle(x + 24.5, signY - 6, 12);
-        doc.text(label, x + 24.5, signY - 5, { align: "center" });
-      } else {
-        doc.line(x, signY, x + 49, signY);
-        doc.text(label, x + 24.5, signY + 5, { align: "center" });
-      }
-      const person = i === 0 ? school.registrar : i === 2 ? school.principal : "";
-      if (person) doc.text(person, x + 24.5, signY - 2, { align: "center" });
+    doc.text(transcript.yearsCompleted < 4 ? `Record in progress (${transcript.yearsCompleted} of 4 years complete)` : graduationRemark(transcript.cumulativeAverage, input.passMark), L + 14, y);
+    y += 4.5;
+    doc.setFontSize(6.2);
+    doc.setTextColor(...palette.muted);
+    const scale = `Grading scale: ${gradeScaleNote(input.passMark).replace(/–/g, "-").replace(/ · /g, " | ")} Annual average = mean of Semester I & II averages; cumulative average = mean of the annual averages.`;
+    const scaleLines = doc.splitTextToSize(scale, R - L) as string[];
+    doc.text(scaleLines, L, y);
+    y += scaleLines.length * 2.8;
+
+    // Signatures and stamp
+    const signY = Math.min(274, Math.max(262, y + 22));
+    const lineW = 62;
+    doc.setDrawColor(...palette.accent);
+    doc.setLineWidth(0.3);
+    for (const [label, person, x] of [["REGISTRAR", school.registrar, L], ["PRINCIPAL", school.principal, R - lineW]] as const) {
+      doc.line(x, signY, x + lineW, signY);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(...palette.ink);
+      if (person) doc.text(person, x + lineW / 2, signY + 4, { align: "center" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(...palette.muted);
+      doc.text(label, x + lineW / 2, signY + (person ? 8 : 5), { align: "center" });
     }
-    footer(doc, `${name} - Valid only with stamp and signatures - BH-TR-${student.student_code}`);
+    doc.setLineDashPattern([1.6, 1.2], 0);
+    doc.setLineWidth(0.45);
+    doc.circle(cx, signY - 6, 12.5);
+    doc.setLineDashPattern([], 0);
+    doc.setFontSize(5.5);
+    doc.text("OFFICIAL STAMP", cx, signY - 5.3, { align: "center" });
+
+    doc.setDrawColor(...palette.accent);
+    doc.setLineWidth(0.2);
+    doc.line(L, 286, R, 286);
+    doc.setFontSize(6.5);
+    doc.setTextColor(...palette.muted);
+    doc.text(`Transcript no. BH-TR-${student.student_code}-${issued.getFullYear()}`, L, 290);
+    doc.text(`Issued ${issued.toLocaleDateString()} - Not valid without the school stamp and signatures`, R, 290, { align: "right" });
   }
   return doc.output("blob");
 }

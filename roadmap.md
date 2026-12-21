@@ -23,8 +23,17 @@
 - [x] Refined admin and teacher profile area
 - [x] Automatic Ethiopian year with historical/manual override
 - [x] Grade 12 transcripts only, excluded from roster/report-card exports
-- [ ] Teacher edit icons, complete information forms and safe combined password downloads
-- [ ] Results inbox filters and top-of-page selected publishing
-- [ ] Visible original roster emblem and contained master table
-- [ ] Transcript student photos and circular stamp in screen/print/PDF
-- [ ] Remove HPE/CIV from Grade 11–12 and verify changes
+- [x] Teacher edit icons, complete information forms and safe combined password downloads
+- [x] Results inbox filters and top-of-page selected publishing
+- [x] Visible original roster emblem and contained master table
+- [x] Transcript student photos and circular stamp in screen/print/PDF
+- [x] Remove HPE/CIV from Grade 11–12 and verify changes
+- [x] Move the project, database and staff accounts into this project
+- [x] Agriculture and Web Design for Grades 11–12
+- [x] Change password card in Settings
+- [x] Circular emblem on rosters and report cards
+- [x] Official 2×2 transcript layout (screen and PDF)
+- [x] Grade 12 historical marks editor and Excel import
+- [x] Staged Grade 12 student portal
+- [x] Role-based analytics dashboard
+- [ ] Student photo files from the previous project (waiting on the files)

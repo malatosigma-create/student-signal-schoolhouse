@@ -12,7 +12,7 @@ import { Emblem } from "@/components/app/Emblem";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ScholarshipLayoutPicker, TranscriptDocument, TranscriptFormatPicker } from "@/components/app/TranscriptDocument";
-import { hasRoster, type ScholarshipLayout, type TranscriptFormat } from "@/lib/documents";
+import { grade12PortalStage, hasRoster, type ScholarshipLayout, type TranscriptFormat } from "@/lib/documents";
 
 export const Route = createFileRoute("/my-result")({
   head: () => ({
@@ -89,9 +89,14 @@ function MyResultPage() {
   const { card, published, school } = res;
   const s = card.student;
   const anyPublished = published.sem1 || published.sem2;
-  const avg = card.annual.average;
-  const document = { scholarshipLayout, photoUrl: res.photoUrl, student: s, transcript: res.transcript, school, passMark: card.passMark, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
-  const hasTranscript = res.transcript.yearsCompleted > 0;
+  const document = { scholarshipLayout, photoUrl: res.photoUrl, student: { ...s, ...res.enrollment }, transcript: res.transcript, school, passMark: card.passMark, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
+  // Grade 12: Semester I report card first, then the 4-year transcript once Semester II is published.
+  const graduating = !hasRoster(s.grade);
+  const stage = graduating ? grade12PortalStage(published) : null;
+  const showCard = !graduating || stage === "semester1";
+  const semesterOnly = stage === "semester1";
+  const hasTranscript = graduating ? stage === "transcript" : res.transcript.yearsCompleted > 0;
+  const headline = semesterOnly ? { label: "Semester I avg", ...card.sem1 } : { label: "Annual avg", ...card.annual };
 
   async function downloadTranscript() {
     setTranscriptDownloading(true);
@@ -129,7 +134,7 @@ function MyResultPage() {
           <Button variant="outline" size="sm" onClick={signOut}><LogOut /> Sign out</Button>
         </div>
 
-        {hasRoster(s.grade) && <div className="frame-azure rounded-[2rem] animate-float-in print:hidden">
+        {showCard && <div className="frame-azure rounded-[2rem] animate-float-in print:hidden">
           <div className="rounded-[1.65rem] bg-gradient-azure-soft p-6 md:p-10">
             <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
               <div>
@@ -144,8 +149,8 @@ function MyResultPage() {
                 </div>
               </div>
               <div className="flex h-36 w-36 shrink-0 flex-col items-center justify-center self-center rounded-full border-[6px] border-azure bg-background/60 glow-azure">
-                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">Annual avg</span>
-                <span className="font-display text-4xl font-semibold tabular">{anyPublished ? fmt(avg, 2) : "—"}</span>
+                <span className="text-[10px] uppercase tracking-widest text-muted-foreground">{headline.label}</span>
+                <span className="font-display text-4xl font-semibold tabular">{anyPublished ? fmt(headline.average, 2) : "—"}</span>
                 <span className="text-[10px] text-muted-foreground">out of 100</span>
               </div>
             </div>
@@ -158,13 +163,13 @@ function MyResultPage() {
             ) : (
               <>
                 <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                  <Tile icon={Trophy} label="Rank in class" value={card.annual.rank ? ordinal(card.annual.rank) : "—"} sub={`out of ${card.classSize} students`} />
-                  <Tile icon={TrendingUp} label="Total" value={fmt(card.annual.total)} sub={`Sem I ${fmt(card.sem1.total)} · Sem II ${fmt(card.sem2.total)}`} />
+                  <Tile icon={Trophy} label="Rank in class" value={headline.rank ? ordinal(headline.rank) : "—"} sub={`out of ${card.classSize} students`} />
+                  <Tile icon={TrendingUp} label="Total" value={fmt(headline.total)} sub={semesterOnly ? "Semester I" : `Sem I ${fmt(card.sem1.total)} · Sem II ${fmt(card.sem2.total)}`} />
                   <Tile
                     icon={Award}
                     label={hasRoster(s.grade) ? "Result" : "Record"}
                     value={!hasRoster(s.grade) ? "Grade 12" : card.pass === null ? "—" : card.pass ? "Passed" : "Not passed"}
-                    sub={hasRoster(s.grade) ? `Pass mark ${card.passMark}` : "National examination year"}
+                    sub={hasRoster(s.grade) ? `Pass mark ${card.passMark}` : "Transcript follows Semester II"}
                     tone={!hasRoster(s.grade) || card.pass === null ? undefined : card.pass ? "good" : "bad"}
                   />
                 </div>
@@ -205,7 +210,7 @@ function MyResultPage() {
                   </table>
                 </div>
                 {!published.sem2 && (
-                  <p className="mt-3 text-xs text-muted-foreground">Semester II is not published yet — the annual figures use Semester I only.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">{semesterOnly ? "This is your Semester I report card. Your official 4-year transcript appears here once Semester II results are published." : "Semester II is not published yet — the annual figures use Semester I only."}</p>
                 )}
               </>
             )}
@@ -240,10 +245,13 @@ function MyResultPage() {
           </div>
         </div>
         }
-        {!hasRoster(s.grade) && !hasTranscript && <p className="border border-border rounded-lg p-6">Your transcript is not published yet.</p>}
+        {stage === "pending" && <p className="glass rounded-2xl p-6">Your Semester I results are not published yet. Check again after the school approves them.</p>}
         {hasTranscript && <section className="mt-10">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <h2 className="text-2xl font-semibold">My transcript</h2>
+            <div>
+              <h2 className="text-2xl font-semibold">{graduating ? "Official 4-year transcript" : "My transcript"}</h2>
+              {graduating && <p className="mt-1 text-sm text-muted-foreground">{s.full_name} · {s.student_code} · Grades 9 – 12 cumulative record</p>}
+            </div>
             <div className="flex w-full flex-wrap gap-3 sm:w-auto">
               <TranscriptFormatPicker value={transcriptFormat} onChange={setTranscriptFormat} />
               {transcriptFormat !== "standard" && <ScholarshipLayoutPicker value={scholarshipLayout} onChange={setScholarshipLayout} />}

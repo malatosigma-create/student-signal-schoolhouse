@@ -15,3 +15,13 @@ describe("students only see approved results", () => {
     expect(publishedMarks(marks, 10, { sem1: false, sem2: false }).map((m) => m.id)).toEqual(["9-1", "9-2"]);
   });
 });
+
+describe("marks on a student's own transcript", () => {
+  const m = (grade: number, semester: number, academic_year: string): Mark => ({ ...mark(grade, semester), id: `${grade}-${semester}-${academic_year}`, academic_year });
+  const marks = [m(9, 1, "2016 E.C."), m(11, 2, "2018 E.C."), m(12, 1, "2019 E.C."), m(12, 2, "2019 E.C."), m(11, 1, "2019 E.C.")];
+  it("includes earlier grades from earlier years and only approved current-year semesters", async () => {
+    const { studentVisibleMarks } = await import("./results");
+    const approved = new Set(["12|1|2019 E.C."]);
+    expect(studentVisibleMarks(marks, 12, "2019 E.C.", approved).map((x) => x.id)).toEqual(["9-1-2016 E.C.", "11-2-2018 E.C.", "12-1-2019 E.C."]);
+  });
+});

@@ -136,6 +136,16 @@ export function publishedMarks(marks: Mark[], grade: number, published: Publishe
   return marks.filter((m) => m.grade !== grade || (m.semester === 1 ? published.sem1 : published.sem2));
 }
 
+/**
+ * Marks a student may see on their own transcript: semesters the admin approved, plus the
+ * office's records of earlier grades from earlier academic years.
+ */
+export function studentVisibleMarks(marks: Mark[], currentGrade: number, currentYear: string, approved: Set<string>): Mark[] {
+  return marks.filter(
+    (m) => approved.has(`${m.grade}|${m.semester}|${m.academic_year}`) || (m.grade < currentGrade && m.academic_year !== currentYear),
+  );
+}
+
 export type ReportCard = {
   student: Pick<Student, "id" | "student_code" | "full_name" | "gender" | "grade" | "section" | "stream">;
   academicYear: string;

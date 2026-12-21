@@ -2,7 +2,8 @@ import { RequireRole } from "@/components/app/RequireRole";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, History, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cumulativeQuery, studentsQuery } from "@/lib/queries";
 import { GRADES, streamLabel } from "@/lib/school";
 import { rankBy } from "@/lib/grading";
@@ -64,6 +65,7 @@ function TranscriptsPage() {
         eyebrow="Grade 9 – 12 cumulative"
         title="Official transcripts"
         description="Choose a student to preview, print or save their 4-year transcript as PDF."
+        actions={<Button asChild variant="outline"><Link to="/transcripts/history"><History /> Grade 12 historical marks</Link></Button>}
       />
       <div className="glass mb-4 flex flex-wrap items-center gap-3 rounded-2xl p-4">
         <div className="relative min-w-[220px] flex-1">

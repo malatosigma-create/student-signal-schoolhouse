@@ -16,6 +16,15 @@ export function ethiopianAcademicYear(date = new Date()): string {
   return `${year} E.C.`;
 }
 export type ScholarshipLayout = "consolidated" | "by-grade";
+/** Standard transcripts always use the official four-table (2×2) layout; scholarship may choose one table. */
 export function consolidatedTranscript(scholarship: boolean, layout: ScholarshipLayout = "consolidated") {
-  return !scholarship || layout === "consolidated";
+  return scholarship && layout === "consolidated";
 }
+
+/** What a Grade 12 student sees: nothing, the Semester I report card, then the 4-year transcript once Semester II is published. */
+export type Grade12Stage = "pending" | "semester1" | "transcript";
+export function grade12PortalStage(published: { sem1: boolean; sem2: boolean }): Grade12Stage {
+  return published.sem2 ? "transcript" : published.sem1 ? "semester1" : "pending";
+}
+
+export const LOCAL_HEADLINE = "MANA BARUMSA ADDAA BURQA HARBUU SADARKAA LAMMAFFAA";
