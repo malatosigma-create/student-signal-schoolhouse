@@ -41,7 +41,7 @@ use the editor.
 - Resolve the effective year through `current_school_year()` for staff settings and portal reads; retain historical marks and use current-year filtering for marks entry and rosters. Why: rollover must agree with teacher permissions without rewriting old results.
 - Keep roster/report-card eligibility in `src/lib/documents.ts` and enforce it in export generators as well as selectors. Why: alternate download paths must follow the same document policy.
 - Student entrances are `/` and `/student-portal`; `/auth` is staff-only presentation, with existing authentication and database permissions as the security boundary. Why: separate links do not grant or protect privileges.
-- Standard transcripts use the official four grade tables (2×2); only scholarship may choose one consolidated table, decided by `documents.ts` for preview and PDF alike. Why: format and layout must agree in every export.
+- Each transcript format picks one table or four grade tables through `consolidatedTranscript` in `documents.ts` (standard defaults to 2×2, scholarship to one table), for preview and PDF alike. Why: format and layout must agree in every export.
 
 - Detect student section choices from enrollment records through `student-filters.ts`, resetting section when grade changes. Why: static sections produce empty and misleading filters.
 - Keep generated teacher credentials only in page memory; combined exports reuse them, and replacing unrecoverable existing passwords requires explicit confirmation. Why: staff passwords must not be stored as recoverable plaintext.
@@ -52,3 +52,4 @@ use the editor.
 - Office-entered historical marks go through `src/lib/history.ts` (parsing, academic years) and `history-store.ts` (saving); existing marks keep their academic year. Why: the database refuses to move a mark to another year.
 - Analytics figures are computed from `src/lib/analytics.ts` over rows the signed-in user may read; no separate grading math. Why: dashboards must agree with rosters and transcripts, and database permissions scope each role.
 - Staff accounts are created only through admin server functions; public sign-up is off and new accounts get no role automatically. Why: a role-less or self-made admin account must not be possible.
+- School logo files are bundled from `src/assets` (never `lovable-assets` pointers) and papers pick badge or plain through `logoStyle` / `school_settings.document_logo`. Why: the app is also deployed to Vercel, where Lovable asset URLs do not resolve, and every paper must print the same logo.

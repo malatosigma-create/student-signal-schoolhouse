@@ -3,9 +3,9 @@ import { User } from "lucide-react";
 import { gradeScaleNote, graduationRemark } from "@/lib/grading";
 import { fmt, type ReportCard, type Transcript, type TranscriptYear } from "@/lib/results";
 import { genderLabel, streamLabel } from "@/lib/school";
-import { consolidatedTranscript, LOCAL_HEADLINE, transcriptSchoolName, type ScholarshipLayout, type TranscriptFormat } from "@/lib/documents";
+import { consolidatedTranscript, LOCAL_HEADLINE, transcriptSchoolName, type TableLayout, type TranscriptFormat } from "@/lib/documents";
 import type { DocSchool } from "@/lib/pdf";
-import { Emblem } from "./Emblem";
+import { PaperLogo } from "./Emblem";
 import { SignatureBox } from "./DocHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -22,11 +22,28 @@ export function TranscriptFormatPicker({ value, onChange }: { value: TranscriptF
   );
 }
 
-export function ScholarshipLayoutPicker({ value, onChange }: { value: ScholarshipLayout; onChange: (v: ScholarshipLayout) => void }) {
+export function TableLayoutPicker({ value, onChange, label }: { value: TableLayout; onChange: (v: TableLayout) => void; label: string }) {
   return <Select value={value} onValueChange={(v) => { if (v === "consolidated" || v === "by-grade") onChange(v); }}>
-    <SelectTrigger aria-label="Scholarship table layout" className="w-full sm:w-52"><SelectValue /></SelectTrigger>
+    <SelectTrigger aria-label={label} className="w-full sm:w-56"><SelectValue /></SelectTrigger>
     <SelectContent><SelectItem value="consolidated">One table</SelectItem><SelectItem value="by-grade">Separate grade tables</SelectItem></SelectContent>
   </Select>;
+}
+
+/** Table layout choices for whichever transcript formats are on screen. */
+export function TranscriptLayoutPickers({ format, standard, onStandard, scholarship, onScholarship }: {
+  format: TranscriptFormat; standard: TableLayout; onStandard: (v: TableLayout) => void; scholarship: TableLayout; onScholarship: (v: TableLayout) => void;
+}) {
+  const both = format === "combined";
+  return <>
+    {format !== "scholarship" && <label className="flex w-full flex-col gap-1 sm:w-auto">
+      {both && <span className="text-[11px] text-muted-foreground">Standard tables</span>}
+      <TableLayoutPicker label="Standard table layout" value={standard} onChange={onStandard} />
+    </label>}
+    {format !== "standard" && <label className="flex w-full flex-col gap-1 sm:w-auto">
+      {both && <span className="text-[11px] text-muted-foreground">Scholarship tables</span>}
+      <TableLayoutPicker label="Scholarship table layout" value={scholarship} onChange={onScholarship} />
+    </label>}
+  </>;
 }
 
 /** Enrollment details printed in the identification block; the portal card carries only the basics. */
@@ -37,7 +54,8 @@ export type TranscriptStudent = ReportCard["student"] & {
 };
 
 export type TranscriptDocumentProps = {
-  scholarshipLayout?: ScholarshipLayout;
+  scholarshipLayout?: TableLayout;
+  standardLayout?: TableLayout;
   photoUrl?: string | null;
   student: TranscriptStudent;
   transcript: Transcript;
@@ -59,7 +77,7 @@ export function TranscriptDocument(props: TranscriptDocumentProps) {
   );
 }
 
-function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, rank, scholarshipLayout, photoUrl, scholarship, last }: TranscriptDocumentProps & { scholarship: boolean; last: boolean }) {
+function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, rank, scholarshipLayout, standardLayout, photoUrl, scholarship, last }: TranscriptDocumentProps & { scholarship: boolean; last: boolean }) {
   const name = transcriptSchoolName(school.name, scholarship);
   const subjects = [...new Map(transcript.years.flatMap((y) => y.rows.map((r) => [r.subject.id, r.subject] as const))).values()];
   const issued = new Date();
@@ -67,7 +85,7 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
   return (
     <article aria-label={scholarship ? "Scholarship transcript" : "Standard transcript"} className={`paper-sheet transcript-sheet relative mx-auto flex w-[210mm] min-h-[297mm] flex-col p-[10mm] print:min-h-0 print:w-auto print:p-0 ${last ? "" : "print-break"}`}>
       <header className="flex items-center gap-4 border-b-2 border-paper-accent pb-3">
-        {!scholarship && <Emblem variant="ink" className="h-[22mm] w-[22mm] shrink-0" />}
+        {!scholarship && <PaperLogo logo={school.logo} className="h-[22mm] w-[22mm] shrink-0" />}
         <div className="min-w-0 flex-1 text-center">
           {!scholarship && <p className="text-[9px] uppercase tracking-[0.28em] text-paper-muted">{(school.local || LOCAL_HEADLINE).toUpperCase()}</p>}
           <h1 className="mt-0.5 font-display text-[21px] font-bold uppercase leading-tight text-paper-accent">{name}</h1>
@@ -96,7 +114,7 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
         </div> : <div />}
       </section>
 
-      {consolidatedTranscript(scholarship, scholarshipLayout) ? (
+      {consolidatedTranscript(scholarship, scholarshipLayout, standardLayout) ? (
         <table className="doc-table text-[9px] tabular">
           <thead>
             <tr><th className="text-left">Subject</th>{transcript.years.map((y) => <th key={y.grade}>Grade {y.grade}<span className="block text-[8px] font-normal">{y.academicYear || "—"}</span></th>)}</tr>

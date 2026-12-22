@@ -15,6 +15,13 @@
       "when": 1797873724952,
       "tag": "0001_staff_accounts_and_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797897901846,
+      "tag": "0002_document_logo_style",
+      "breakpoints": true
     }
   ]
 }

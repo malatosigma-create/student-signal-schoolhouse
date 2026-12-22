@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { computeClassResults, computeTranscript, publishedMarks, reportCards, studentVisibleMarks, type ReportCard, type Transcript } from "./results";
-import { grade12PortalStage } from "./documents";
+import { grade12PortalStage, logoStyle, type LogoStyle } from "./documents";
 import { fetchAll, subjectsFor, type Mark, type Student } from "./school";
 
 export type PortalResult =
@@ -14,7 +14,7 @@ export type PortalResult =
       enrollment: { admission_number: string | null; date_of_birth: string | null; admission_date: string | null };
       verificationToken: string;
       photoUrl: string | null;
-      school: { name: string; local: string; principal: string; registrar: string };
+      school: { name: string; local: string; principal: string; registrar: string; logo: LogoStyle };
     }
   | { ok: false; error: string };
 
@@ -117,6 +117,7 @@ export const getMyResult = createServerFn({ method: "POST" })
         local: settings?.school_name_local ?? "",
         principal: settings?.principal_name ?? "",
         registrar: settings?.registrar_name ?? "",
+        logo: logoStyle(settings?.document_logo),
       },
     };
   });

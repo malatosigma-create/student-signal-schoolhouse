@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consolidatedTranscript, ethiopianAcademicYear, grade12PortalStage, hasRoster, ROSTER_GRADES, transcriptSchoolName } from "./documents";
+import { consolidatedTranscript, ethiopianAcademicYear, grade12PortalStage, hasRoster, logoStyle, ROSTER_GRADES, transcriptSchoolName } from "./documents";
 
 describe("school document rules", () => {
   it("Grade 12 receives no roster while Grades 9–11 remain eligible", () => {
@@ -32,9 +32,16 @@ describe("Grade 12 download restrictions", () => {
 });
 
 describe("transcript layout rules", () => {
-  it("standard always uses the official four grade tables", () => {
+  it("standard uses the official four grade tables unless one table is chosen", () => {
+    expect(consolidatedTranscript(false)).toBe(false);
     expect(consolidatedTranscript(false, "consolidated")).toBe(false);
-    expect(consolidatedTranscript(false, "by-grade")).toBe(false);
+    expect(consolidatedTranscript(false, "consolidated", "by-grade")).toBe(false);
+    expect(consolidatedTranscript(false, "by-grade", "consolidated")).toBe(true);
+  });
+  it("papers keep the logo background unless the school chooses the plain mark", () => {
+    expect(logoStyle(undefined)).toBe("badge");
+    expect(logoStyle("badge")).toBe("badge");
+    expect(logoStyle("plain")).toBe("plain");
   });
   it("scholarship allows one table or separate grade tables", () => {
     expect(consolidatedTranscript(true, "consolidated")).toBe(true);

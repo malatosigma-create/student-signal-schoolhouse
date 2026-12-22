@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   Inbox,
   Presentation,
+  ChevronRight,
   ClipboardList,
   GraduationCap,
   LayoutDashboard,
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Emblem } from "./Emblem";
+import { SessionActions } from "./session-actions";
 import { cn } from "@/lib/utils";
 
 type Access = "staff" | "admin" | "teacher" | "all";
@@ -173,7 +175,9 @@ export function AppShell() {
       </header>
 
       <main className="mx-auto max-w-[1600px] p-4 md:p-8 print:max-w-none print:p-0">
-        <Outlet />
+        <SessionActions.Provider value={{ lock, signOut }}>
+          <Outlet />
+        </SessionActions.Provider>
       </main>
     </div>
   );
@@ -186,13 +190,14 @@ function ProfileArea({ me, lock, signOut }: { me: StaffInfo; lock: () => void; s
   const initials = name.split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join("").toUpperCase();
   return (
     <section aria-label="Signed-in profile" className="border-t border-sidebar-border px-4 py-4">
-      <div className="flex items-center gap-3">
+      <Link to="/profile" aria-label="Open my account" title="My account" className="group -mx-2 flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring">
         <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-sm font-semibold", me.teacherOnly ? "border-gold/30 bg-gold/10 text-gold" : "border-primary/30 bg-primary/10 text-primary")}>{initials}</span>
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-semibold leading-snug">{name}</p>
           <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">{username}</p>
         </div>
-      </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={cn("text-[11px] font-medium", me.teacherOnly ? "text-gold" : "text-primary")}>{role}</span>
         <div className="flex shrink-0 gap-1">

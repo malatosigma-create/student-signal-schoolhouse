@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useStaff } from "@/hooks/use-staff";
 import { fetchMarksForStudents } from "@/lib/queries";
 import { myTeachingQuery } from "@/lib/teacher-workflow";
-import { ROSTER_GRADES, hasRoster } from "@/lib/documents";
+import { ROSTER_GRADES, hasRoster, logoStyle } from "@/lib/documents";
 import { defaultStream } from "@/lib/school";
 import { reportCards } from "@/lib/results";
 import { settingsQuery, studentsQuery, subjectsQuery, useClassMarks } from "@/lib/queries";
@@ -16,7 +16,7 @@ import { downloadWorkbook } from "@/lib/excel";
 import { PageHeader } from "@/components/app/PageHeader";
 import { ClassPicker, Pick, inClass, type ClassSelection } from "@/components/app/ClassPicker";
 import { SignatureBox } from "@/components/app/DocHeader";
-import { Emblem } from "@/components/app/Emblem";
+import { PaperLogo } from "@/components/app/Emblem";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -71,6 +71,7 @@ function RostersPage() {
     local: settings?.school_name_local ?? "",
     principal: settings?.principal_name ?? "",
     registrar: settings?.registrar_name ?? "",
+    logo: logoStyle(settings?.document_logo),
   };
   const year = settings?.current_academic_year ?? "";
   async function run(key: string, fn: () => Promise<void>) {
@@ -208,7 +209,7 @@ function RostersPage() {
       <div className="mt-6 overflow-x-auto rounded-lg print:mt-0 print:overflow-visible print:rounded-none">
         <article className="roster-sheet relative mx-auto w-full min-w-0 border border-border p-6 md:p-8 print:w-full print:min-w-0">
           <header className="relative flex items-center gap-4 border-b border-border pb-5">
-            <Emblem className="h-20 w-20 shrink-0 rounded-full bg-paper object-cover ring-1 ring-gold/50 print:ring-paper-rule" />
+            <PaperLogo logo={school.logo} className={school.logo === "plain" ? "h-20 w-20 shrink-0 rounded-full bg-paper p-1" : "h-20 w-20 shrink-0 ring-1 ring-gold/50 print:ring-paper-rule"} />
             <div className="flex-1 text-center">
               <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{school.local}</p>
               <h2 className="font-sans text-xl font-semibold">{school.name}</h2>

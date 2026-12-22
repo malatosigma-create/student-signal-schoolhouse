@@ -15,10 +15,17 @@ export function ethiopianAcademicYear(date = new Date()): string {
   if (!year) throw new Error("Could not determine the Ethiopian year");
   return `${year} E.C.`;
 }
-export type ScholarshipLayout = "consolidated" | "by-grade";
-/** Standard transcripts always use the official four-table (2×2) layout; scholarship may choose one table. */
-export function consolidatedTranscript(scholarship: boolean, layout: ScholarshipLayout = "consolidated") {
-  return scholarship && layout === "consolidated";
+export type TableLayout = "consolidated" | "by-grade";
+export type ScholarshipLayout = TableLayout;
+/** Each format picks one table or four grade tables; standard defaults to the official 2×2, scholarship to one table. */
+export function consolidatedTranscript(scholarship: boolean, scholarshipLayout: TableLayout = "consolidated", standardLayout: TableLayout = "by-grade") {
+  return (scholarship ? scholarshipLayout : standardLayout) === "consolidated";
+}
+
+/** How the logo prints on papers: the round badge with its background, or the mark alone. */
+export type LogoStyle = "badge" | "plain";
+export function logoStyle(value: string | null | undefined): LogoStyle {
+  return value === "plain" ? "plain" : "badge";
 }
 
 /** What a Grade 12 student sees: nothing, the Semester I report card, then the 4-year transcript once Semester II is published. */

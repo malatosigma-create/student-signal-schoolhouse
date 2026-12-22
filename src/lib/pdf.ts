@@ -2,12 +2,13 @@
  * Report cards and master rosters as real PDF files (browser only).
  * jsPDF, autotable and JSZip are loaded on demand so they stay out of SSR and the first page load.
  */
-import emblemBadge from "@/assets/emblem.jpg.asset.json";
-import emblemInk from "@/assets/emblem-ink.png.asset.json";
+import logoBadge from "@/assets/logo.jpg";
+import logoInk from "@/assets/logo-ink.png";
+import logoLight from "@/assets/logo-light.png";
 import { GRADE_SCALE, gradeScaleNote, graduationRemark } from "./grading";
 import { fmt, ordinal, type ClassResultRow, type Period, type ReportCard } from "./results";
 import { classLabel, genderLabel, streamLabel, type Subject } from "./school";
-import { consolidatedTranscript, hasRoster, LOCAL_HEADLINE, transcriptSchoolName } from "./documents";
+import { consolidatedTranscript, hasRoster, LOCAL_HEADLINE, transcriptSchoolName, type LogoStyle } from "./documents";
 import type { TranscriptDocumentProps } from "@/components/app/TranscriptDocument";
 
 type RGB = [number, number, number];
@@ -23,9 +24,10 @@ const INK: RGB = [17, 24, 39];
 const MUTED: RGB = [100, 116, 139];
 const GOLD_INK: RGB = [150, 112, 20];
 
-export type DocSchool = { name: string; local: string; principal: string; registrar: string };
+/** `logo` chooses the round badge with its background (default) or the mark alone on papers. */
+export type DocSchool = { name: string; local: string; principal: string; registrar: string; logo?: LogoStyle };
 
-type Images = { badge: string; ink: string };
+type Images = { badge: string; ink: string; light: string };
 let imagesPromise: Promise<Images> | null = null;
 
 async function rasterize(url: string, size: number, type: "image/jpeg" | "image/png"): Promise<string> {
@@ -67,9 +69,10 @@ async function circularBadge(url: string, size: number): Promise<string> {
 
 function loadImages(): Promise<Images> {
   imagesPromise ??= Promise.all([
-    circularBadge(emblemBadge.url, 320),
-    rasterize(emblemInk.url, 300, "image/png"),
-  ]).then(([badge, ink]) => ({ badge, ink }));
+    circularBadge(logoBadge, 480),
+    rasterize(logoInk, 480, "image/png"),
+    rasterize(logoLight, 480, "image/png"),
+  ]).then(([badge, ink, light]) => ({ badge, ink, light }));
   return imagesPromise;
 }
 
@@ -130,10 +133,13 @@ function banner(doc: Doc, img: Images, school: DocSchool, title: string, sub: st
   doc.roundedRect(x, 13, bw, 33, 2.5, 2.5, "F");
   doc.setFillColor(...BLUE);
   doc.rect(x, 43.5, bw, 2.5, "F");
-  doc.addImage(img.badge, "PNG", x + 4, 15, 27, 27, "badge", "FAST");
-  doc.setDrawColor(...GOLD);
-  doc.setLineWidth(0.4);
-  doc.circle(x + 17.5, 28.5, 13.5);
+  if (school.logo === "plain") doc.addImage(img.light, "PNG", x + 4, 15, 27, 27, "light", "FAST");
+  else {
+    doc.addImage(img.badge, "PNG", x + 4, 15, 27, 27, "badge", "FAST");
+    doc.setDrawColor(...GOLD);
+    doc.setLineWidth(0.4);
+    doc.circle(x + 17.5, 28.5, 13.5);
+  }
   const cx = w / 2;
   doc.setTextColor(...SKY);
   doc.setFont("helvetica", "normal");
@@ -373,7 +379,7 @@ export async function rosterPdf(input: {
 
   const palette = documentPalette();
   quietFrame(doc, palette);
-  quietBanner(doc, img, school.name, `${PERIOD_TITLE[period]} MASTER ROSTER`, `${classLabel(input.grade, input.section, input.stream).replace(/·/g, "-")} - Academic year ${input.academicYear}`, palette, true, true);
+  quietBanner(doc, img, school.name, `${PERIOD_TITLE[period]} MASTER ROSTER`, `${classLabel(input.grade, input.section, input.stream).replace(/·/g, "-")} - Academic year ${input.academicYear}`, palette, true, school.logo !== "plain");
   const subjectCols = subjects.length;
   lib.autoTable(doc, {
     startY: 50,
@@ -525,7 +531,10 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
     const name = transcriptSchoolName(school.name, scholarship);
 
     // Header
-    if (!scholarship) doc.addImage(img.ink, "PNG", L, 10, 24, 24, "quiet-ink", "FAST");
+    if (!scholarship) {
+      const plain = school.logo === "plain";
+      doc.addImage(plain ? img.ink : img.badge, "PNG", L, 10, 24, 24, plain ? "quiet-ink" : "badge", "FAST");
+    }
     const cx = W / 2;
     // The standard header is centred in the space to the right of the emblem.
     const hx = scholarship ? cx : (L + 26 + R) / 2;
@@ -596,7 +605,7 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
       if (d.section === "body" && d.row.index === d.table.body.length - 1) d.cell.styles.fontStyle = "bold";
     };
     let bottom = 79;
-    if (consolidatedTranscript(scholarship, input.scholarshipLayout)) {
+    if (consolidatedTranscript(scholarship, input.scholarshipLayout, input.standardLayout)) {
       const subjects = [...new Map(transcript.years.flatMap((y) => y.rows.map((r) => [r.subject.id, r.subject] as const))).values()];
       lib.autoTable(doc, {
         startY: 79, margin: { left: L, right: W - R }, theme: "grid",

@@ -160,6 +160,7 @@ export type Database = {
         Row: {
           automatic_academic_year: boolean
           current_academic_year: string
+          document_logo: string
           id: number
           pass_mark: number
           principal_name: string
@@ -172,6 +173,7 @@ export type Database = {
         Insert: {
           automatic_academic_year?: boolean
           current_academic_year?: string
+          document_logo?: string
           id?: number
           pass_mark?: number
           principal_name?: string
@@ -183,6 +185,7 @@ export type Database = {
         Update: {
           automatic_academic_year?: boolean
           current_academic_year?: string
+          document_logo?: string
           id?: number
           pass_mark?: number
           principal_name?: string

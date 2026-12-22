@@ -36,4 +36,8 @@
 - [x] Grade 12 historical marks editor and Excel import
 - [x] Staged Grade 12 student portal
 - [x] Role-based analytics dashboard
+- [x] One-table option for standard transcripts
+- [x] Clickable profile with My account page
+- [x] Uploaded school logo everywhere, with/without background choice on papers
+- [x] Logo files bundled so the app builds for Vercel
 - [ ] Student photo files from the previous project (waiting on the files)

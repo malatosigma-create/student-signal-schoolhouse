@@ -11,8 +11,8 @@ import { STUDENT_SESSION_KEY } from "@/components/app/LoginScreen";
 import { Emblem } from "@/components/app/Emblem";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ScholarshipLayoutPicker, TranscriptDocument, TranscriptFormatPicker } from "@/components/app/TranscriptDocument";
-import { grade12PortalStage, hasRoster, type ScholarshipLayout, type TranscriptFormat } from "@/lib/documents";
+import { TranscriptDocument, TranscriptFormatPicker, TranscriptLayoutPickers } from "@/components/app/TranscriptDocument";
+import { grade12PortalStage, hasRoster, type TableLayout, type TranscriptFormat } from "@/lib/documents";
 
 export const Route = createFileRoute("/my-result")({
   head: () => ({
@@ -35,7 +35,8 @@ function MyResultPage() {
   const navigate = useNavigate();
   const fetchResult = useServerFn(getMyResult);
   const [creds, setCreds] = useState<Creds | null | undefined>(undefined);
-  const [scholarshipLayout, setScholarshipLayout] = useState<ScholarshipLayout>("consolidated");
+  const [scholarshipLayout, setScholarshipLayout] = useState<TableLayout>("consolidated");
+  const [standardLayout, setStandardLayout] = useState<TableLayout>("by-grade");
   const [downloading, setDownloading] = useState(false);
   const [transcriptFormat, setTranscriptFormat] = useState<TranscriptFormat>("standard");
   const [transcriptDownloading, setTranscriptDownloading] = useState(false);
@@ -89,7 +90,7 @@ function MyResultPage() {
   const { card, published, school } = res;
   const s = card.student;
   const anyPublished = published.sem1 || published.sem2;
-  const document = { scholarshipLayout, photoUrl: res.photoUrl, student: { ...s, ...res.enrollment }, transcript: res.transcript, school, passMark: card.passMark, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
+  const document = { scholarshipLayout, standardLayout, photoUrl: res.photoUrl, student: { ...s, ...res.enrollment }, transcript: res.transcript, school, passMark: card.passMark, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
   // Grade 12: Semester I report card first, then the 4-year transcript once Semester II is published.
   const graduating = !hasRoster(s.grade);
   const stage = graduating ? grade12PortalStage(published) : null;
@@ -254,7 +255,7 @@ function MyResultPage() {
             </div>
             <div className="flex w-full flex-wrap gap-3 sm:w-auto">
               <TranscriptFormatPicker value={transcriptFormat} onChange={setTranscriptFormat} />
-              {transcriptFormat !== "standard" && <ScholarshipLayoutPicker value={scholarshipLayout} onChange={setScholarshipLayout} />}
+              <TranscriptLayoutPickers format={transcriptFormat} standard={standardLayout} onStandard={setStandardLayout} scholarship={scholarshipLayout} onScholarship={setScholarshipLayout} />
               <Button onClick={downloadTranscript} disabled={transcriptDownloading}>{transcriptDownloading ? <Loader2 className="animate-spin" /> : <Download />} Transcript PDF</Button>
             </div>
           </div>

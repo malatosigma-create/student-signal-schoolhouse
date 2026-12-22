@@ -1,9 +1,13 @@
-import emblemLight from "@/assets/emblem-light.png.asset.json";
-import emblemInk from "@/assets/emblem-ink.png.asset.json";
-import emblemPhoto from "@/assets/emblem.jpg.asset.json";
+import logoPhoto from "@/assets/logo.jpg";
+import logoInk from "@/assets/logo-ink.png";
+import logoLight from "@/assets/logo-light.png";
+import type { LogoStyle } from "@/lib/documents";
 import { cn } from "@/lib/utils";
 
-export const EMBLEM_INK_URL = emblemInk.url;
+/** The school logo ships inside the app bundle, so it loads on any host. */
+export const LOGO_URLS = { badge: logoPhoto, ink: logoInk, light: logoLight } as const;
+
+const ALT = "Burka Harbu Special Secondary School emblem";
 
 export function Emblem({
   variant = "badge",
@@ -13,19 +17,14 @@ export function Emblem({
   className?: string;
 }) {
   if (variant === "badge") {
-    return (
-      <img
-        src={emblemPhoto.url}
-        alt="Burka Harbu Special Secondary School emblem"
-        className={cn("rounded-full ring-1 ring-gold/50", className)}
-      />
-    );
+    return <img src={LOGO_URLS.badge} alt={ALT} className={cn("rounded-full object-cover ring-1 ring-gold/50", className)} />;
   }
-  return (
-    <img
-      src={variant === "light" ? emblemLight.url : emblemInk.url}
-      alt="Burka Harbu Special Secondary School emblem"
-      className={className}
-    />
-  );
+  return <img src={variant === "light" ? LOGO_URLS.light : LOGO_URLS.ink} alt={ALT} className={className} />;
+}
+
+/** The logo as printed on papers: the round badge with its navy background, or the mark alone. */
+export function PaperLogo({ logo = "badge", className }: { logo?: LogoStyle | undefined; className?: string }) {
+  return logo === "plain"
+    ? <img src={LOGO_URLS.ink} alt={ALT} className={className} />
+    : <img src={LOGO_URLS.badge} alt={ALT} className={cn("rounded-full object-cover", className)} />;
 }

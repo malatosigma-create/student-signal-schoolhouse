@@ -6,8 +6,8 @@ import { ArrowLeft, Printer, Download, Loader2 } from "lucide-react";
 import { cumulativeQuery, fetchMarksForStudents, settingsQuery, studentsQuery, subjectsQuery, usePhotoUrl } from "@/lib/queries";
 import { rankBy } from "@/lib/grading";
 import { computeTranscript } from "@/lib/results";
-import { ScholarshipLayoutPicker, TranscriptDocument, TranscriptFormatPicker } from "@/components/app/TranscriptDocument";
-import type { ScholarshipLayout, TranscriptFormat } from "@/lib/documents";
+import { TranscriptDocument, TranscriptFormatPicker, TranscriptLayoutPickers } from "@/components/app/TranscriptDocument";
+import { logoStyle, type TableLayout, type TranscriptFormat } from "@/lib/documents";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -32,7 +32,8 @@ export const Route = createFileRoute("/_authenticated/transcripts/$studentId")({
 function TranscriptPage() {
   const { studentId } = Route.useParams();
   const [format, setFormat] = useState<TranscriptFormat>("standard");
-  const [scholarshipLayout, setScholarshipLayout] = useState<ScholarshipLayout>("consolidated");
+  const [scholarshipLayout, setScholarshipLayout] = useState<TableLayout>("consolidated");
+  const [standardLayout, setStandardLayout] = useState<TableLayout>("by-grade");
   const [downloading, setDownloading] = useState(false);
   const { data: students = [], isLoading } = useQuery(studentsQuery);
   const { data: subjects = [] } = useQuery(subjectsQuery);
@@ -71,8 +72,8 @@ function TranscriptPage() {
   }
 
   const verifyUrl = `${window.location.origin}/verify/${student.verification_token}`;
-  const school = { name: settings?.school_name ?? "Burka Harbu Special Secondary School", local: settings?.school_name_local ?? "", principal: settings?.principal_name ?? "", registrar: settings?.registrar_name ?? "" };
-  const document = { scholarshipLayout, photoUrl: photoUrl ?? null, student, transcript, school, passMark, format, verifyUrl, rank };
+  const school = { name: settings?.school_name ?? "Burka Harbu Special Secondary School", local: settings?.school_name_local ?? "", principal: settings?.principal_name ?? "", registrar: settings?.registrar_name ?? "", logo: logoStyle(settings?.document_logo) };
+  const document = { scholarshipLayout, standardLayout, photoUrl: photoUrl ?? null, student, transcript, school, passMark, format, verifyUrl, rank };
   async function download() {
     setDownloading(true);
     try {
@@ -87,7 +88,7 @@ function TranscriptPage() {
         <Button asChild variant="ghost"><Link to="/transcripts"><ArrowLeft /> All transcripts</Link></Button>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
           <TranscriptFormatPicker value={format} onChange={setFormat} />
-          {format !== "standard" && <ScholarshipLayoutPicker value={scholarshipLayout} onChange={setScholarshipLayout} />}
+          <TranscriptLayoutPickers format={format} standard={standardLayout} onStandard={setStandardLayout} scholarship={scholarshipLayout} onScholarship={setScholarshipLayout} />
           <Button variant="outline" onClick={() => window.print()}><Printer /> Print</Button>
           <Button onClick={download} disabled={downloading || marksQ.isLoading || (!!student.photo_path && photoLoading)}>{downloading ? <Loader2 className="animate-spin" /> : <Download />} PDF</Button>
         </div>
