@@ -165,6 +165,7 @@ export type Database = {
           pass_mark: number
           principal_name: string
           registrar_name: string
+          registration_open: boolean
           school_name: string
           school_name_local: string
           updated_at: string
@@ -178,6 +179,7 @@ export type Database = {
           pass_mark?: number
           principal_name?: string
           registrar_name?: string
+          registration_open?: boolean
           school_name?: string
           school_name_local?: string
           updated_at?: string
@@ -190,11 +192,54 @@ export type Database = {
           pass_mark?: number
           principal_name?: string
           registrar_name?: string
+          registration_open?: boolean
           school_name?: string
           school_name_local?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      student_enrollments: {
+        Row: {
+          academic_year: string
+          created_at: string
+          grade: number
+          id: string
+          section: string
+          status: string
+          stream: string | null
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year: string
+          created_at?: string
+          grade: number
+          id?: string
+          section: string
+          status?: string
+          stream?: string | null
+          student_id: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          grade?: number
+          id?: string
+          section?: string
+          status?: string
+          stream?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_enrollments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_logins: {
         Row: {
@@ -224,6 +269,66 @@ export type Database = {
             foreignKeyName: "student_logins_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: true
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_registrations: {
+        Row: {
+          academic_year: string
+          created_at: string
+          date_of_birth: string | null
+          full_name: string
+          gender: string
+          grade: number
+          guardian_name: string | null
+          id: string
+          phone: string | null
+          previous_school: string | null
+          reviewed_at: string | null
+          status: string
+          stream: string | null
+          student_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          date_of_birth?: string | null
+          full_name: string
+          gender: string
+          grade: number
+          guardian_name?: string | null
+          id?: string
+          phone?: string | null
+          previous_school?: string | null
+          reviewed_at?: string | null
+          status?: string
+          stream?: string | null
+          student_id?: string | null
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          date_of_birth?: string | null
+          full_name?: string
+          gender?: string
+          grade?: number
+          guardian_name?: string | null
+          id?: string
+          phone?: string | null
+          previous_school?: string | null
+          reviewed_at?: string | null
+          status?: string
+          stream?: string | null
+          student_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_registrations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
             referencedRelation: "students"
             referencedColumns: ["id"]
           },
@@ -558,6 +663,19 @@ export type Database = {
         Args: { _grade: number; _section: string; _user_id: string }
         Returns: boolean
       }
+      next_academic_year: { Args: { _year: string }; Returns: string }
+      promote_students: {
+        Args: { _ids: string[] }
+        Returns: {
+          graduated: number
+          promoted: number
+          skipped: number
+        }[]
+      }
+      registration_is_open: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       subject_workflow: {
         Args: {
           _action: string
@@ -568,6 +686,19 @@ export type Database = {
           _subject: string
         }
         Returns: undefined
+      }
+      submit_registration: {
+        Args: {
+          _date_of_birth: string
+          _full_name: string
+          _gender: string
+          _grade: number
+          _guardian_name: string
+          _phone: string
+          _previous_school: string
+          _stream: string
+        }
+        Returns: string
       }
       teacher_can_mark: {
         Args: {

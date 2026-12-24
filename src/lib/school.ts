@@ -57,6 +57,12 @@ export function subjectAllowedInGrade(code: string, grade: number): boolean {
   return true;
 }
 
+/** Grade 11 → 12: none of the stream's core subjects may fall below 35. Other grades have no core list. */
+export function promotionCoreCodes(grade: number, stream: string | null): string[] {
+  if (grade !== 11) return [];
+  return stream === "social" ? ["MATH", "ENG", "GEO", "HIST"] : ["MATH", "ENG", "PHY", "CHEM", "BIO"];
+}
+
 /** Subjects taught in a grade, for a stream (grades 9–10 take every subject listed for them). */
 export function subjectsFor(subjects: Subject[], grade: number, stream: string | null): Subject[] {
   return subjects

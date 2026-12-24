@@ -27,12 +27,6 @@ export function letterGrade(score: number): LetterGrade {
   return { letter: row.letter, points: row.points };
 }
 
-/** Printed legend, e.g. "A+ 90–100 · A 85–89 · … · F 0–39. Pass mark 50." */
-export function gradeScaleNote(passMark: number): string {
-  const parts = SCALE.map((g, i) => `${g.letter} ${g.min}–${i === 0 ? 100 : (SCALE[i - 1]?.min ?? 101) - 1}`);
-  return `${parts.join(" · ")}. Pass mark ${passMark}.`;
-}
-
 export type GradeBand = "A" | "B" | "C" | "D" | "F";
 export const GRADE_BANDS: GradeBand[] = ["A", "B", "C", "D", "F"];
 
@@ -108,19 +102,30 @@ export function cumulativeAverage(annualAverages: (number | null)[]): number | n
   return mean(annualAverages);
 }
 
-/** GPA = mean of grade points for every annual subject result. */
-export function gpa(annualSubjectScores: (number | null)[]): number | null {
-  const pts = annualSubjectScores
-    .filter((x): x is number => x !== null)
-    .map((x) => letterGrade(x).points);
-  return mean(pts);
+/** Lowest mark allowed in a Grade 11 core subject, whatever the average. */
+export const CORE_SUBJECT_FLOOR = 35;
+/** Points above the pass mark the average must reach with 0, 1, 2 or 3 failed subjects (50, 52, 53, 54). */
+const FAILED_SUBJECT_STEPS = [0, 2, 3, 4];
+
+/** Average needed for promotion with this many subjects below the pass mark; null when no average is enough (4 or more). */
+export function requiredAverage(failedSubjects: number, passMark: number): number | null {
+  const step = FAILED_SUBJECT_STEPS[failedSubjects];
+  return step === undefined ? null : passMark + step;
 }
 
-export function graduationRemark(average: number | null, passMark: number): string {
-  if (average === null) return "Incomplete record";
-  if (average < passMark) return "Not promoted";
-  if (average >= 90) return "Graduated with Great Distinction";
-  if (average >= 80) return "Graduated with Distinction";
-  if (average >= 70) return "Graduated with Very Good standing";
-  return "Graduated";
+/**
+ * Oromia Education Bureau promotion rule: each subject below the pass mark raises the average a student needs,
+ * four or more failed subjects are never promoted, and no core subject may fall below 35.
+ */
+export function promotionDecision(input: {
+  scores: (number | null)[];
+  average: number | null;
+  passMark: number;
+  coreScores?: (number | null)[];
+}): boolean | null {
+  if (input.average === null) return null;
+  const failed = input.scores.filter((s) => s !== null && s < input.passMark).length;
+  const needed = requiredAverage(failed, input.passMark);
+  if (needed === null || input.average < needed) return false;
+  return !(input.coreScores ?? []).some((s) => s !== null && s < CORE_SUBJECT_FLOOR);
 }

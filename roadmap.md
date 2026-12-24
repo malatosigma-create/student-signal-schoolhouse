@@ -41,3 +41,14 @@
 - [x] Uploaded school logo everywhere, with/without background choice on papers
 - [x] Logo files bundled so the app builds for Vercel
 - [ ] Student photo files from the previous project (waiting on the files)
+- [ ] Promotion rule from the Oromia Education Bureau sheet (failed-subject table, Grade 11 core floor of 35), subject pass mark 50
+- [ ] Transcript cleanup: Age instead of Admission No., rank beside each grade, no GPA / 4-year rank / years / remark / grading-scale lines
+- [ ] Remove GPA from analytics and historical marks
+- [ ] Historical marks in one combined table
+- [ ] Year history: promotion saves the year, year picker on Students (and Rosters) once a second year exists
+- [ ] Import students for one chosen grade (9, 10, 11, 12 or all)
+- [ ] Student registration: open/close switch, public form, link on the home page, staff review
+- [ ] Teachers: one subject to many classes in one step
+- [ ] Marks entry: classes sent for publishing shown as quick filters; Excel import matches students by name
+- [ ] Student IDs from the Excel file for exact name matches (close matches wait on the owner's answer)
+- [ ] Update file for the external (Vercel) database

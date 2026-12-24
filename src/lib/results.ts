@@ -2,14 +2,13 @@ import {
   annualAverage,
   annualSubjectScore,
   cumulativeAverage,
-  gpa,
-  isPass,
   letterGrade,
+  promotionDecision,
   rankBy,
   semesterSummary,
   sum,
 } from "./grading";
-import { GRADES, subjectsFor, type Mark, type Student, type Subject } from "./school";
+import { GRADES, promotionCoreCodes, subjectsFor, type Mark, type Student, type Subject } from "./school";
 
 export type Period = "1" | "2" | "annual";
 
@@ -22,6 +21,9 @@ export type ClassResultRow = {
   sem2: { total: number | null; average: number | null };
   annual: { total: number | null; average: number | null };
   rank: { sem1: number | null; sem2: number | null; annual: number | null };
+  /** Promotion rule applied to each period's subject scores and average. */
+  passes: { sem1: boolean | null; sem2: boolean | null; annual: boolean | null };
+  /** The annual decision. */
   pass: boolean | null;
 };
 
@@ -50,6 +52,18 @@ export function computeClassResults(
     const s1 = semesterSummary(values.map((c) => c.sem1));
     const s2 = semesterSummary(values.map((c) => c.sem2));
     const annualAvg = annualAverage(s1.average, s2.average);
+    const core = promotionCoreCodes(grade, student.stream);
+    const decide = (pick: (c: SubjectCell) => number | null, average: number | null) =>
+      promotionDecision({
+        scores: values.map(pick),
+        average,
+        passMark,
+        coreScores: subjects.filter((sub) => core.includes(sub.code.toUpperCase())).map((sub) => {
+          const c = cells[sub.id];
+          return c ? pick(c) : null;
+        }),
+      });
+    const passes = { sem1: decide((c) => c.sem1, s1.average), sem2: decide((c) => c.sem2, s2.average), annual: decide((c) => c.annual, annualAvg) };
     return {
       student,
       cells,
@@ -57,7 +71,8 @@ export function computeClassResults(
       sem2: { total: s2.total, average: s2.average },
       annual: { total: sum(values.map((c) => c.annual)), average: annualAvg },
       rank: { sem1: null, sem2: null, annual: null },
-      pass: isPass(annualAvg, passMark),
+      passes,
+      pass: passes.annual,
     };
   });
   const r1 = rankBy(rows, (r) => r.sem1.average);
@@ -76,18 +91,20 @@ export type TranscriptYear = {
   annualAverage: number | null;
   sem1Total: number | null;
   sem2Total: number | null;
+  /** Class rank for this grade, once classmates' results are known. */
+  rank: YearRank | null;
 };
+
+export type YearRank = { rank: number; of: number };
 
 export type Transcript = {
   years: TranscriptYear[];
   cumulativeAverage: number | null;
-  gpa: number | null;
   yearsCompleted: number;
 };
 
 export function computeTranscript(student: Student, subjects: Subject[], marks: Mark[]): Transcript {
   const idx = indexMarks(marks);
-  const allAnnual: (number | null)[] = [];
   const years: TranscriptYear[] = GRADES.map((grade) => {
     const stream = grade >= 11 ? student.stream : null;
     const withMarks = new Set(marks.filter((m) => m.grade === grade).map((m) => m.subject_id));
@@ -97,7 +114,6 @@ export function computeTranscript(student: Student, subjects: Subject[], marks: 
       const sem1 = idx.get(`${student.id}:${subject.id}:${grade}:1`) ?? null;
       const sem2 = idx.get(`${student.id}:${subject.id}:${grade}:2`) ?? null;
       const annual = annualSubjectScore({ sem1, sem2 });
-      allAnnual.push(annual);
       return { subject, sem1, sem2, annual, letter: annual === null ? null : letterGrade(annual).letter };
     });
     const s1 = semesterSummary(rows.map((r) => r.sem1));
@@ -112,14 +128,37 @@ export function computeTranscript(student: Student, subjects: Subject[], marks: 
       sem1Total: s1.total,
       sem2Total: s2.total,
       annualAverage: annualAverage(s1.average, s2.average),
+      rank: null,
     };
   });
   const annuals = years.map((y) => y.annualAverage);
   return {
     years,
     cumulativeAverage: cumulativeAverage(annuals),
-    gpa: gpa(allAnnual),
     yearsCompleted: annuals.filter((a) => a !== null).length,
+  };
+}
+
+/**
+ * Adds each grade's class rank to a transcript: the student's annual average for that grade
+ * against the classmates' averages for the same grade.
+ */
+export function rankTranscript(transcript: Transcript, student: Student, classmates: Student[], subjects: Subject[], marks: Mark[]): Transcript {
+  const byStudent = new Map<string, Mark[]>();
+  for (const m of marks) {
+    const list = byStudent.get(m.student_id);
+    if (list) list.push(m);
+    else byStudent.set(m.student_id, [m]);
+  }
+  const me = { id: student.id, years: transcript.years };
+  const all = [me, ...classmates.filter((s) => s.id !== student.id).map((s) => ({ id: s.id, years: computeTranscript(s, subjects, byStudent.get(s.id) ?? []).years }))];
+  return {
+    ...transcript,
+    years: transcript.years.map((y, i) => {
+      const rank = rankBy(all, (a) => a.years[i]?.annualAverage ?? null).get(me) ?? null;
+      const of = all.filter((a) => (a.years[i]?.annualAverage ?? null) !== null).length;
+      return { ...y, rank: rank === null ? null : { rank, of } };
+    }),
   };
 }
 
