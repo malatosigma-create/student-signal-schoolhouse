@@ -3,9 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Printer, Download, Loader2 } from "lucide-react";
-import { cumulativeQuery, fetchMarksForStudents, settingsQuery, studentsQuery, subjectsQuery, usePhotoUrl } from "@/lib/queries";
-import { rankBy } from "@/lib/grading";
-import { computeTranscript } from "@/lib/results";
+import { fetchMarksForStudents, settingsQuery, studentsQuery, subjectsQuery, usePhotoUrl } from "@/lib/queries";
+import { computeTranscript, rankTranscript } from "@/lib/results";
 import { TranscriptDocument, TranscriptFormatPicker, TranscriptLayoutPickers } from "@/components/app/TranscriptDocument";
 import { logoStyle, type TableLayout, type TranscriptFormat } from "@/lib/documents";
 import { toast } from "sonner";
@@ -38,28 +37,25 @@ function TranscriptPage() {
   const { data: students = [], isLoading } = useQuery(studentsQuery);
   const { data: subjects = [] } = useQuery(subjectsQuery);
   const { data: settings } = useQuery(settingsQuery);
-  const { data: cum } = useQuery(cumulativeQuery);
-  const marksQ = useQuery({
-    queryKey: ["marks", "student", studentId],
-    queryFn: () => fetchMarksForStudents([studentId]),
-  });
   const student = students.find((s) => s.id === studentId);
-  const { data: photoUrl, isLoading: photoLoading } = usePhotoUrl(student?.photo_path);
-  const passMark = Number(settings?.pass_mark ?? 50);
-
-  const transcript = useMemo(
-    () => (student ? computeTranscript(student, subjects, marksQ.data ?? []) : null),
-    [student, subjects, marksQ.data],
+  // Classmates give each grade its class rank.
+  const classmates = useMemo(
+    () => (student ? students.filter((s) => s.grade === student.grade && s.section === student.section && s.status === student.status) : []),
+    [student, students],
   );
+  const classIds = useMemo(() => classmates.map((s) => s.id).sort(), [classmates]);
+  const marksQ = useQuery({
+    queryKey: ["marks", "transcript-class", classIds],
+    enabled: classIds.length > 0,
+    queryFn: () => fetchMarksForStudents(classIds),
+  });
+  const { data: photoUrl, isLoading: photoLoading } = usePhotoUrl(student?.photo_path);
 
-  const rank = useMemo(() => {
-    if (!student || !cum) return null;
-    const cohort = students.filter(
-      (s) => s.status !== "transferred" && (s.grade === student.grade) && (s.status === student.status) && (s.stream ?? null) === (student.stream ?? null),
-    );
-    const r = rankBy(cohort, (s) => cum.get(s.id)?.avg ?? null);
-    return { rank: r.get(student) ?? null, of: cohort.filter((s) => cum.has(s.id)).length };
-  }, [student, students, cum]);
+  const transcript = useMemo(() => {
+    if (!student) return null;
+    const marks = marksQ.data ?? [];
+    return rankTranscript(computeTranscript(student, subjects, marks.filter((m) => m.student_id === student.id)), student, classmates, subjects, marks);
+  }, [student, classmates, subjects, marksQ.data]);
 
   if (isLoading) return <p className="text-muted-foreground">Loading…</p>;
   if (!student || !transcript) {
@@ -73,7 +69,7 @@ function TranscriptPage() {
 
   const verifyUrl = `${window.location.origin}/verify/${student.verification_token}`;
   const school = { name: settings?.school_name ?? "Burka Harbu Special Secondary School", local: settings?.school_name_local ?? "", principal: settings?.principal_name ?? "", registrar: settings?.registrar_name ?? "", logo: logoStyle(settings?.document_logo) };
-  const document = { scholarshipLayout, standardLayout, photoUrl: photoUrl ?? null, student, transcript, school, passMark, format, verifyUrl, rank };
+  const document = { scholarshipLayout, standardLayout, photoUrl: photoUrl ?? null, student, transcript, school, format, verifyUrl };
   async function download() {
     setDownloading(true);
     try {

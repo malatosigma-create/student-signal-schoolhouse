@@ -1,9 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { User } from "lucide-react";
-import { gradeScaleNote, graduationRemark } from "@/lib/grading";
 import { fmt, type ReportCard, type Transcript, type TranscriptYear } from "@/lib/results";
 import { genderLabel, streamLabel } from "@/lib/school";
-import { consolidatedTranscript, LOCAL_HEADLINE, transcriptSchoolName, type TableLayout, type TranscriptFormat } from "@/lib/documents";
+import { ageOn, consolidatedTranscript, LOCAL_HEADLINE, transcriptSchoolName, type TableLayout, type TranscriptFormat } from "@/lib/documents";
 import type { DocSchool } from "@/lib/pdf";
 import { PaperLogo } from "./Emblem";
 import { SignatureBox } from "./DocHeader";
@@ -60,10 +59,8 @@ export type TranscriptDocumentProps = {
   student: TranscriptStudent;
   transcript: Transcript;
   school: DocSchool;
-  passMark: number;
   format: TranscriptFormat;
   verifyUrl: string;
-  rank?: { rank: number | null; of: number } | null;
 };
 
 export function TranscriptDocument(props: TranscriptDocumentProps) {
@@ -77,11 +74,12 @@ export function TranscriptDocument(props: TranscriptDocumentProps) {
   );
 }
 
-function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, rank, scholarshipLayout, standardLayout, photoUrl, scholarship, last }: TranscriptDocumentProps & { scholarship: boolean; last: boolean }) {
+function TranscriptSheet({ student, transcript, school, verifyUrl, scholarshipLayout, standardLayout, photoUrl, scholarship, last }: TranscriptDocumentProps & { scholarship: boolean; last: boolean }) {
   const name = transcriptSchoolName(school.name, scholarship);
   const subjects = [...new Map(transcript.years.flatMap((y) => y.rows.map((r) => [r.subject.id, r.subject] as const))).values()];
   const issued = new Date();
   const annual = (grade: number) => fmt(transcript.years.find((y) => y.grade === grade)?.annualAverage, 2);
+  const age = ageOn(student.date_of_birth);
   return (
     <article aria-label={scholarship ? "Scholarship transcript" : "Standard transcript"} className={`paper-sheet transcript-sheet relative mx-auto flex w-[210mm] min-h-[297mm] flex-col p-[10mm] print:min-h-0 print:w-auto print:p-0 ${last ? "" : "print-break"}`}>
       <header className="flex items-center gap-4 border-b-2 border-paper-accent pb-3">
@@ -102,7 +100,7 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-[10px]">
           <Info label="Full legal name" value={student.full_name} wide />
           <Info label="Student ID" value={student.student_code} />
-          <Info label="Admission No." value={student.admission_number || "—"} />
+          <Info label="Age" value={age === null ? "—" : String(age)} />
           <Info label="Sex" value={genderLabel(student.gender)} />
           <Info label="Date of birth" value={student.date_of_birth || "—"} />
           <Info label="Stream" value={streamLabel(student.stream)} />
@@ -122,6 +120,7 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
           <tbody>
             {subjects.map((sub) => <tr key={sub.id}><td>{sub.name}</td>{transcript.years.map((y) => <td className="text-center" key={y.grade}>{fmt(y.rows.find((r) => r.subject.id === sub.id)?.annual)}</td>)}</tr>)}
             <tr><td className="font-semibold">Average</td>{transcript.years.map((y) => <td className="text-center font-semibold" key={y.grade}>{fmt(y.annualAverage, 2)}</td>)}</tr>
+            <tr><td className="font-semibold">Rank</td>{transcript.years.map((y) => <td className="text-center font-semibold" key={y.grade}>{rankText(y)}</td>)}</tr>
           </tbody>
         </table>
       ) : (
@@ -130,15 +129,10 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
         </div>
       )}
 
-      <section aria-label="Summary" className="mt-3 grid grid-cols-8 border border-paper-border text-center">
+      <section aria-label="Summary" className="mt-3 grid grid-cols-5 border border-paper-border text-center">
         {[9, 10, 11, 12].map((g) => <Summary key={g} label={`Grade ${g}`} value={annual(g)} />)}
         <Summary label="Cumulative avg" value={fmt(transcript.cumulativeAverage, 2)} tint />
-        <Summary label="GPA (4.0)" value={fmt(transcript.gpa, 2)} tint />
-        <Summary label="Rank" value={rank?.rank ? `${rank.rank} / ${rank.of}` : "—"} tint />
-        <Summary label="Years" value={`${transcript.yearsCompleted} / 4`} />
       </section>
-      <p className="mt-2 text-[10px]"><strong>Remark: </strong>{transcript.yearsCompleted < 4 ? `Record in progress (${transcript.yearsCompleted} of 4 years complete)` : graduationRemark(transcript.cumulativeAverage, passMark)}</p>
-      <p className="mt-1.5 text-[7.5px] leading-relaxed text-paper-muted">Grading scale: {gradeScaleNote(passMark)} Annual average = mean of Semester I &amp; II averages; cumulative average = mean of the annual averages.</p>
 
       <section aria-label="Signatures" className="mt-auto grid grid-cols-[1fr_auto_1fr] items-end gap-10 break-inside-avoid pt-5">
         <SignatureBox label="Registrar" name={school.registrar} />
@@ -152,12 +146,15 @@ function TranscriptSheet({ student, transcript, school, passMark, verifyUrl, ran
     </article>
   );
 }
+function rankText(year: TranscriptYear) {
+  return year.rank ? `${year.rank.rank} / ${year.rank.of}` : "—";
+}
 function GradeTable({ year }: { year: TranscriptYear }) {
   return (
     <section className="break-inside-avoid">
       <div className="mb-1 flex items-baseline justify-between border-b border-paper-accent pb-0.5">
-        <h2 className="font-display text-[13px] font-bold text-paper-accent">Grade {year.grade}</h2>
-        <span className="text-[8px] text-paper-muted">{year.academicYear}</span>
+        <h2 className="font-display text-[13px] font-bold text-paper-accent">Grade {year.grade} <span className="ml-1 font-sans text-[8px] font-normal text-paper-muted">{year.academicYear}</span></h2>
+        <span className="text-[9px] font-semibold text-paper-accent">Rank {rankText(year)}</span>
       </div>
       <table className="doc-table doc-compact text-[9px] tabular">
         <thead><tr><th className="text-left">Subject</th><th>Sem I</th><th>Sem II</th><th>Avg</th><th>Gr</th></tr></thead>

@@ -5,10 +5,10 @@
 import logoBadge from "@/assets/logo.jpg";
 import logoInk from "@/assets/logo-ink.png";
 import logoLight from "@/assets/logo-light.png";
-import { GRADE_SCALE, gradeScaleNote, graduationRemark } from "./grading";
+import { GRADE_SCALE } from "./grading";
 import { fmt, ordinal, type ClassResultRow, type Period, type ReportCard } from "./results";
 import { classLabel, genderLabel, streamLabel, type Subject } from "./school";
-import { consolidatedTranscript, hasRoster, LOCAL_HEADLINE, transcriptSchoolName, type LogoStyle } from "./documents";
+import { ageOn, consolidatedTranscript, hasRoster, LOCAL_HEADLINE, transcriptSchoolName, type LogoStyle } from "./documents";
 import type { TranscriptDocumentProps } from "@/components/app/TranscriptDocument";
 
 type RGB = [number, number, number];
@@ -586,7 +586,8 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
     const c2 = c1 + 62;
     info("Full legal name", student.full_name, c1, top + 2.5, true);
     info("Student ID", student.student_code, c1, top + 12);
-    info("Admission No.", student.admission_number || "-", c2, top + 12);
+    const age = ageOn(student.date_of_birth);
+    info("Age", age === null ? "-" : String(age), c2, top + 12);
     info("Sex", genderLabel(student.gender), c1, top + 19.5);
     info("Date of birth", student.date_of_birth || "-", c2, top + 19.5);
     info("Stream", streamLabel(student.stream), c1, top + 27);
@@ -601,9 +602,10 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
 
     const baseStyles = { font: "helvetica", fontSize: 7, cellPadding: { top: 0.75, bottom: 0.75, left: 1.4, right: 1.4 }, lineColor: palette.accent, lineWidth: 0.12, textColor: palette.ink };
     const headStyles = { fillColor: palette.accent, textColor: [255, 255, 255] as RGB, fontStyle: "bold" as const };
-    const bold = (d: { section: string; row: { index: number }; table: { body: unknown[] }; cell: { styles: { fontStyle: string } } }) => {
-      if (d.section === "body" && d.row.index === d.table.body.length - 1) d.cell.styles.fontStyle = "bold";
+    const boldLast = (rows: number) => (d: { section: string; row: { index: number }; table: { body: unknown[] }; cell: { styles: { fontStyle: string } } }) => {
+      if (d.section === "body" && d.row.index >= d.table.body.length - rows) d.cell.styles.fontStyle = "bold";
     };
+    const rankText = (r: { rank: number; of: number } | null) => (r ? `${r.rank} / ${r.of}` : "-");
     let bottom = 79;
     if (consolidatedTranscript(scholarship, input.scholarshipLayout, input.standardLayout)) {
       const subjects = [...new Map(transcript.years.flatMap((y) => y.rows.map((r) => [r.subject.id, r.subject] as const))).values()];
@@ -613,10 +615,11 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
         body: [
           ...subjects.map((s) => [s.name, ...transcript.years.map((y) => n(y.rows.find((r) => r.subject.id === s.id)?.annual))]),
           ["Average", ...transcript.years.map((y) => n(y.annualAverage, 2))],
+          ["Rank", ...transcript.years.map((y) => rankText(y.rank))],
         ],
         styles: { ...baseStyles, fontSize: 8, halign: "center" }, headStyles, alternateRowStyles: { fillColor: palette.tint },
         columnStyles: { 0: { halign: "left", cellWidth: 62 } },
-        didParseCell: bold,
+        didParseCell: boldLast(2),
       });
       bottom = finalY(doc);
     } else {
@@ -634,8 +637,12 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
           doc.setFont("helvetica", "normal");
           doc.setFontSize(6.5);
           doc.setTextColor(...palette.muted);
-          doc.text(year.academicYear, x + colW, rowTop + 3, { align: "right" });
+          doc.text(year.academicYear, x + 20, rowTop + 3);
         }
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7.5);
+        doc.setTextColor(...palette.accent);
+        doc.text(`Rank ${rankText(year.rank)}`, x + colW, rowTop + 3, { align: "right" });
         doc.setDrawColor(...palette.accent);
         doc.setLineWidth(0.3);
         doc.line(x, rowTop + 4.2, x + colW, rowTop + 4.2);
@@ -648,7 +655,7 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
           ],
           styles: { ...baseStyles, halign: "center" }, headStyles, alternateRowStyles: { fillColor: palette.tint },
           columnStyles: { 0: { halign: "left", cellWidth: colW - 4 * 11 }, 1: { cellWidth: 11 }, 2: { cellWidth: 11 }, 3: { cellWidth: 11 }, 4: { cellWidth: 11 } },
-          didParseCell: bold,
+          didParseCell: boldLast(1),
         });
         rowBottom = Math.max(rowBottom, finalY(doc));
         bottom = rowBottom;
@@ -656,30 +663,17 @@ export async function transcriptPdf(input: TranscriptDocumentProps): Promise<Blo
     }
     if (bottom > 228) { doc.addPage(); bottom = 14; }
 
-    // Summary bar: eight columns
+    // Summary bar: the four annual averages and the cumulative average
     const annual = (g: number) => n(transcript.years.find((y) => y.grade === g)?.annualAverage, 2);
     lib.autoTable(doc, {
       startY: bottom + 4, margin: { left: L, right: W - R }, theme: "grid",
-      head: [["GRADE 9", "GRADE 10", "GRADE 11", "GRADE 12", "CUMULATIVE AVG", "GPA (4.0)", "RANK", "YEARS"]],
-      body: [[annual(9), annual(10), annual(11), annual(12), n(transcript.cumulativeAverage, 2), n(transcript.gpa, 2), input.rank?.rank ? `${input.rank.rank} / ${input.rank.of}` : "-", `${transcript.yearsCompleted} / 4`]],
+      head: [["GRADE 9", "GRADE 10", "GRADE 11", "GRADE 12", "CUMULATIVE AVG"]],
+      body: [[annual(9), annual(10), annual(11), annual(12), n(transcript.cumulativeAverage, 2)]],
       styles: { ...baseStyles, fontSize: 9, halign: "center", fontStyle: "bold", textColor: palette.accent, cellPadding: 1.4 },
       headStyles: { fillColor: [255, 255, 255] as RGB, textColor: palette.muted, fontStyle: "normal", fontSize: 6 },
-      didParseCell: (d) => { if (d.column.index >= 4 && d.column.index <= 6) d.cell.styles.fillColor = palette.tint; },
+      didParseCell: (d) => { if (d.column.index === 4) d.cell.styles.fillColor = palette.tint; },
     });
-    let y = finalY(doc) + 5;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(...palette.ink);
-    doc.text("Remark:", L, y);
-    doc.setFont("helvetica", "normal");
-    doc.text(transcript.yearsCompleted < 4 ? `Record in progress (${transcript.yearsCompleted} of 4 years complete)` : graduationRemark(transcript.cumulativeAverage, input.passMark), L + 14, y);
-    y += 4.5;
-    doc.setFontSize(6.2);
-    doc.setTextColor(...palette.muted);
-    const scale = `Grading scale: ${gradeScaleNote(input.passMark).replace(/–/g, "-").replace(/ · /g, " | ")} Annual average = mean of Semester I & II averages; cumulative average = mean of the annual averages.`;
-    const scaleLines = doc.splitTextToSize(scale, R - L) as string[];
-    doc.text(scaleLines, L, y);
-    y += scaleLines.length * 2.8;
+    const y = finalY(doc) + 5;
 
     // Signatures and stamp
     const signY = Math.min(274, Math.max(262, y + 22));

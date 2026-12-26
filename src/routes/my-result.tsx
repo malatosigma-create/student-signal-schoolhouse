@@ -90,7 +90,7 @@ function MyResultPage() {
   const { card, published, school } = res;
   const s = card.student;
   const anyPublished = published.sem1 || published.sem2;
-  const document = { scholarshipLayout, standardLayout, photoUrl: res.photoUrl, student: { ...s, ...res.enrollment }, transcript: res.transcript, school, passMark: card.passMark, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
+  const document = { scholarshipLayout, standardLayout, photoUrl: res.photoUrl, student: { ...s, ...res.enrollment }, transcript: res.transcript, school, format: transcriptFormat, verifyUrl: `${window.location.origin}/verify/${res.verificationToken}` };
   // Grade 12: Semester I report card first, then the 4-year transcript once Semester II is published.
   const graduating = !hasRoster(s.grade);
   const stage = graduating ? grade12PortalStage(published) : null;
@@ -170,7 +170,7 @@ function MyResultPage() {
                     icon={Award}
                     label={hasRoster(s.grade) ? "Result" : "Record"}
                     value={!hasRoster(s.grade) ? "Grade 12" : card.pass === null ? "—" : card.pass ? "Passed" : "Not passed"}
-                    sub={hasRoster(s.grade) ? `Pass mark ${card.passMark}` : "Transcript follows Semester II"}
+                    sub={hasRoster(s.grade) ? `Subject pass mark ${card.passMark}` : "Transcript follows Semester II"}
                     tone={!hasRoster(s.grade) || card.pass === null ? undefined : card.pass ? "good" : "bad"}
                   />
                 </div>

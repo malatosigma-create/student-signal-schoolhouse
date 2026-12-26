@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { computeClassResults, computeTranscript, publishedMarks, reportCards, studentVisibleMarks, type ReportCard, type Transcript } from "./results";
+import { computeClassResults, computeTranscript, publishedMarks, rankTranscript, reportCards, studentVisibleMarks, type ReportCard, type Transcript } from "./results";
 import { grade12PortalStage, logoStyle, type LogoStyle } from "./documents";
 import { fetchAll, subjectsFor, type Mark, type Student } from "./school";
 
@@ -71,10 +71,11 @@ export const getMyResult = createServerFn({ method: "POST" })
       .eq("status", "approved");
     const published = { sem1: !!subs?.some((s) => s.semester === 1), sem2: !!subs?.some((s) => s.semester === 2) };
 
-    const classMarks = ids.length
-      ? await fetchAll<Mark>((f, t) => db.from("marks").select("*").in("student_id", ids).eq("grade", student.grade).eq("academic_year", resultYear).order("id").range(f, t))
+    // Every grade's marks for the class: this year's feed the report card, earlier ones the per-grade ranks.
+    const allClassMarks = ids.length
+      ? await fetchAll<Mark>((f, t) => db.from("marks").select("*").in("student_id", ids).order("id").range(f, t))
       : [];
-    const ownMarks = await fetchAll<Mark>((f, t) => db.from("marks").select("*").eq("student_id", student.id).order("id").range(f, t));
+    const classMarks = allClassMarks.filter((m) => m.grade === student.grade && m.academic_year === resultYear);
 
     const allSubjects = subjects ?? [];
     const classSubjects = subjectsFor(allSubjects, student.grade, student.grade >= 11 ? student.stream : null);
@@ -88,7 +89,11 @@ export const getMyResult = createServerFn({ method: "POST" })
     const approved = new Set((approvals ?? []).map((a) => `${a.grade}|${a.semester}|${a.academic_year}`));
     // Grade 12 students receive their 4-year transcript only once Semester II is published.
     const transcriptReady = student.grade < 12 || grade12PortalStage(published) === "transcript";
-    const transcript = computeTranscript(student, allSubjects, transcriptReady ? studentVisibleMarks(ownMarks, student.grade, resultYear, approved) : []);
+    const visible = transcriptReady ? studentVisibleMarks(allClassMarks, student.grade, resultYear, approved) : [];
+    const transcript = rankTranscript(
+      computeTranscript(student, allSubjects, visible.filter((m) => m.student_id === student.id)),
+      student as Student, mates, allSubjects, visible,
+    );
     const pastYears = transcript.years
       .filter((y) => y.grade < student.grade && y.annualAverage !== null)
       .flatMap((y) => y.annualAverage === null ? [] : [{ grade: y.grade, annualAverage: y.annualAverage }]);

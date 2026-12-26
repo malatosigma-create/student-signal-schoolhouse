@@ -35,3 +35,13 @@ export function grade12PortalStage(published: { sem1: boolean; sem2: boolean }):
 }
 
 export const LOCAL_HEADLINE = "MANA BARUMSA ADDAA BURQA HARBUU SADARKAA LAMMAFFAA";
+
+/** Age in whole years on a date, from an ISO date of birth. */
+export function ageOn(dateOfBirth: string | null | undefined, on = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateOfBirth ?? "");
+  if (!m) return null;
+  const month = on.getMonth() + 1;
+  const before = month < Number(m[2]) || (month === Number(m[2]) && on.getDate() < Number(m[3]));
+  const age = on.getFullYear() - Number(m[1]) - (before ? 1 : 0);
+  return age >= 0 && age < 120 ? age : null;
+}
