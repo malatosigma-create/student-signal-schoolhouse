@@ -129,3 +129,9 @@ export function promotionDecision(input: {
   if (needed === null || input.average < needed) return false;
   return !(input.coreScores ?? []).some((s) => s !== null && s < CORE_SUBJECT_FLOOR);
 }
+
+/** The promotion rule in one sentence, for the foot of rosters. */
+export function promotionRuleNote(passMark: number, grade?: number): string {
+  const needs = [1, 2, 3].map((k) => requiredAverage(k, passMark)).join(", ");
+  return `Promotion: every subject ${passMark} or above; with 1, 2 or 3 subjects below ${passMark} the average must reach ${needs}; 4 or more subjects below ${passMark} is not promoted.${grade === 11 ? ` Grade 11 core subjects may not fall below ${CORE_SUBJECT_FLOOR}.` : ""}`;
+}

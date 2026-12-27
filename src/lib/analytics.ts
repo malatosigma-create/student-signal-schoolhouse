@@ -1,6 +1,6 @@
 /** Role-aware analytics. All figures come from the shared grading rules in grading.ts / results.ts. */
 import { GRADE_BANDS, gradeBand, mean, type GradeBand } from "./grading";
-import { computeClassResults, computeTranscript, type ClassResultRow } from "./results";
+import { computeClassResults, type ClassResultRow } from "./results";
 import { subjectsFor, type Mark, type Student, type Subject } from "./school";
 
 /** Annual results for every class, each ranked within its own class. */
@@ -34,15 +34,20 @@ export function bandCounts(scores: (number | null)[]): Record<GradeBand, number>
 
 export type GroupStats = { enrolled: number; scored: number; average: number | null; passRate: number | null };
 
-export function groupStats(rows: ClassResultRow[], passMark: number): GroupStats {
+/** Pass rate here is the share of students with results who are promoted under the school's promotion rule. */
+export function groupStats(rows: ClassResultRow[]): GroupStats {
   const scores = rows.map((r) => r.annual.average);
-  return { enrolled: rows.length, scored: scores.filter((s) => s !== null).length, average: mean(scores), passRate: passRate(scores, passMark) };
+  const decided = rows.filter((r) => r.pass !== null);
+  return {
+    enrolled: rows.length, scored: scores.filter((s) => s !== null).length, average: mean(scores),
+    passRate: decided.length ? Math.round((decided.filter((r) => r.pass).length / decided.length) * 1000) / 10 : null,
+  };
 }
 
-export function genderSplit(rows: ClassResultRow[], passMark: number) {
+export function genderSplit(rows: ClassResultRow[]) {
   return {
-    male: groupStats(rows.filter((r) => r.student.gender === "M"), passMark),
-    female: groupStats(rows.filter((r) => r.student.gender === "F"), passMark),
+    male: groupStats(rows.filter((r) => r.student.gender === "M")),
+    female: groupStats(rows.filter((r) => r.student.gender === "F")),
   };
 }
 
@@ -73,17 +78,10 @@ export function topPerformers(rows: ClassResultRow[], count: number): ClassResul
     .slice(0, count);
 }
 
-/** Students whose average is below the pass mark, weakest first. */
-export function atRisk(rows: ClassResultRow[], passMark: number): ClassResultRow[] {
-  return rows.filter((r) => r.annual.average !== null && r.annual.average < passMark)
+/** Students the promotion rule does not promote, weakest first. */
+export function atRisk(rows: ClassResultRow[]): ClassResultRow[] {
+  return rows.filter((r) => r.pass === false)
     .sort((a, b) => (a.annual.average ?? 0) - (b.annual.average ?? 0));
-}
-
-/** Mean of each student's 4.0 GPA across every year on record. */
-export function averageCumulativeGpa(students: Student[], subjects: Subject[], marks: Mark[]): number | null {
-  const byStudent = new Map<string, Mark[]>();
-  for (const m of marks) byStudent.set(m.student_id, [...(byStudent.get(m.student_id) ?? []), m]);
-  return mean(students.map((s) => { const own = byStudent.get(s.id); return own ? computeTranscript(s, subjects, own).gpa : null; }));
 }
 
 export { GRADE_BANDS };

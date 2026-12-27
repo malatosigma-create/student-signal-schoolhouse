@@ -146,7 +146,7 @@ export function LoginScreen({ portal = "staff" }: { portal?: "staff" | "student"
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
-                  placeholder={student ? "e.g. BH19-0001" : who === "admin" ? "admin username" : "your username"}
+                  placeholder={student ? "e.g. STU100647508" : who === "admin" ? "admin username" : "your username"}
                   value={id}
                   onChange={(e) => setId(e.target.value)}
                   required

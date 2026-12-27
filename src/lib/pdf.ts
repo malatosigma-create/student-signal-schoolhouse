@@ -291,7 +291,7 @@ function drawReportCard(doc: Doc, lib: Libs, img: Images, card: ReportCard, scho
   statBox(
     doc, 14 + (bw + 3) * 3, y, bw, "Result",
     card.pass === null ? "-" : card.pass ? "PASSED" : "FAILED",
-    `Pass mark ${card.passMark}`,
+    `Subject pass mark ${card.passMark}`,
     card.pass === null ? undefined : card.pass ? GREEN : RED,
   );
   y += 30;
@@ -372,10 +372,7 @@ export async function rosterPdf(input: {
     const c = r.cells[id];
     return c ? (period === "1" ? c.sem1 : period === "2" ? c.sem2 : c.annual) : null;
   };
-  const passOf = (r: ClassResultRow) => {
-    const a = pick(r).average;
-    return a === null ? null : a >= passMark;
-  };
+  const passOf = (r: ClassResultRow) => r.passes[period === "1" ? "sem1" : period === "2" ? "sem2" : "annual"];
 
   const palette = documentPalette();
   quietFrame(doc, palette);
@@ -463,7 +460,7 @@ export async function rosterPdf(input: {
   });
   for (let p = 1; p <= doc.getNumberOfPages(); p++) {
     doc.setPage(p);
-    footer(doc, `${school.name} - Pass mark ${passMark} - Page ${p} of ${doc.getNumberOfPages()} - Generated ${new Date().toLocaleDateString()}`);
+    footer(doc, `${school.name} - Subject pass mark ${passMark} - Page ${p} of ${doc.getNumberOfPages()} - Generated ${new Date().toLocaleDateString()}`);
   }
   return doc.output("blob");
 }

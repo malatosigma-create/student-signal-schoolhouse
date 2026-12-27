@@ -6,7 +6,7 @@ import { GlassCard, PageHeader } from "@/components/app/PageHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { useStaff } from "@/hooks/use-staff";
 import {
-  atRisk, averageCumulativeGpa, bandCounts, genderSplit, GRADE_BANDS, groupStats, schoolResults, subjectRanking, subjectStats, topPerformers,
+  atRisk, bandCounts, genderSplit, GRADE_BANDS, groupStats, schoolResults, subjectRanking, subjectStats, topPerformers,
   type GradeBand, type GroupStats,
 } from "@/lib/analytics";
 import { settingsQuery, studentsQuery, subjectsQuery } from "@/lib/queries";
@@ -43,14 +43,11 @@ function AnalyticsPage() {
   const passMark = Number(settings?.pass_mark ?? 50);
   const staffView = !!me?.isStaff;
 
-  // Staff read every year (for cumulative GPA); teachers read this year's marks they are allowed to see.
+  // This year's marks the signed-in user is allowed to see.
   const marksQ = useQuery({
-    queryKey: ["marks", "analytics", staffView ? "all" : year],
+    queryKey: ["marks", "analytics", year],
     enabled: !!me && !!year,
-    queryFn: () => fetchAll<Mark>((from, to) => {
-      const q = supabase.from("marks").select("*");
-      return (staffView ? q : q.eq("academic_year", year)).order("id").range(from, to);
-    }),
+    queryFn: () => fetchAll<Mark>((from, to) => supabase.from("marks").select("*").eq("academic_year", year).order("id").range(from, to)),
   });
   const teachersQ = useQuery({
     queryKey: ["teachers", "count"],
@@ -82,7 +79,7 @@ function AnalyticsPage() {
       {loading ? (
         <p className="text-muted-foreground">Loading analytics…</p>
       ) : staffView ? (
-        <AdminView rows={rows} passMark={passMark} teachers={teachersQ.data ?? null} gpa={averageCumulativeGpa(active, subjects, allMarks)} subjects={subjects} />
+        <AdminView rows={rows} passMark={passMark} teachers={teachersQ.data ?? null} subjects={subjects} />
       ) : (
         <TeacherView rows={rows} passMark={passMark} teaching={teaching} subjects={subjects} />
       )}
@@ -168,9 +165,9 @@ function StatHeader({ first }: { first: string }) {
   );
 }
 
-function AdminView({ rows, passMark, teachers, gpa, subjects }: { rows: ClassResultRow[]; passMark: number; teachers: number | null; gpa: number | null; subjects: Subject[] }) {
+function AdminView({ rows, passMark, teachers, subjects }: { rows: ClassResultRow[]; passMark: number; teachers: number | null; subjects: Subject[] }) {
   const [grade, setGrade] = useState<number>(9);
-  const school = groupStats(rows, passMark);
+  const school = groupStats(rows);
   const male = rows.filter((r) => r.student.gender === "M").length;
   const female = rows.length - male;
   const ranking = subjectRanking(rows, subjects, passMark);
@@ -181,24 +178,23 @@ function AdminView({ rows, passMark, teachers, gpa, subjects }: { rows: ClassRes
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Users} label="Enrolled students" value={String(school.enrolled)} sub="Active this year" />
         <Kpi icon={Presentation} label="Active teachers" value={teachers === null ? "—" : String(teachers)} />
-        <Kpi icon={Percent} label="School pass rate" value={pct(school.passRate)} sub={`${school.scored} students with results · pass mark ${passMark}`} tone={passTone(school.passRate)} />
-        <Kpi icon={GraduationCap} label="Avg cumulative GPA" value={fmt(gpa, 2)} sub="4.0 scale, all years on record" />
+        <Kpi icon={Percent} label="School pass rate" value={pct(school.passRate)} sub={`${school.scored} students with results · promotion rule`} tone={passTone(school.passRate)} />
         <Kpi icon={Users} label="Gender ratio" value={`${male} : ${female}`} sub={rows.length ? `Male ${Math.round((male / rows.length) * 100)}% · Female ${Math.round((female / rows.length) * 100)}%` : "Male : Female"} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Section title="Grade comparison" hint="Choose a grade to compare its sections.">
           <StatHeader first="Grade" />
-          {GRADES.map((g) => <StatRow key={g} label={`Grade ${g}`} stats={groupStats(rows.filter((r) => r.student.grade === g), passMark)} passMark={passMark} onClick={() => setGrade(g)} selected={g === grade} />)}
+          {GRADES.map((g) => <StatRow key={g} label={`Grade ${g}`} stats={groupStats(rows.filter((r) => r.student.grade === g))} passMark={passMark} onClick={() => setGrade(g)} selected={g === grade} />)}
         </Section>
         <Section title={`Grade ${grade} sections`} hint="Average, pass rate and students with results in each section.">
           {sections.length ? (
             <>
               <StatHeader first="Section" />
-              {sections.map((s) => <StatRow key={s} label={`${grade}${s}`} stats={groupStats(gradeRows.filter((r) => r.student.section === s), passMark)} passMark={passMark} />)}
+              {sections.map((s) => <StatRow key={s} label={`${grade}${s}`} stats={groupStats(gradeRows.filter((r) => r.student.section === s))} passMark={passMark} />)}
             </>
           ) : <NoResults>No students in Grade {grade}.</NoResults>}
         </Section>
@@ -302,16 +298,16 @@ function TeacherView({ rows, passMark, teaching, subjects }: { rows: ClassResult
 }
 
 function HomeroomPanel({ label, rows, passMark }: { label: string; rows: ClassResultRow[]; passMark: number }) {
-  const stats = groupStats(rows, passMark);
-  const split = genderSplit(rows, passMark);
-  const risk = atRisk(rows, passMark);
+  const stats = groupStats(rows);
+  const split = genderSplit(rows);
+  const risk = atRisk(rows);
   const ranked = topPerformers(rows, rows.length);
   return (
     <section aria-label={`Homeroom ${label} analytics`} className="space-y-4">
       <h2 className="flex items-center gap-2 text-xl font-semibold"><Users className="h-5 w-5 text-gold" /> Homeroom class {label}</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Users} label="Students" value={String(stats.enrolled)} sub={`${stats.scored} with results`} />
-        <Kpi icon={Percent} label="Class pass rate" value={pct(stats.passRate)} sub={`Pass mark ${passMark}`} tone={passTone(stats.passRate)} />
+        <Kpi icon={Percent} label="Class pass rate" value={pct(stats.passRate)} sub="Promotion rule" tone={passTone(stats.passRate)} />
         <Kpi icon={TrendingUp} label="Class average" value={fmt(stats.average, 1)} />
         <Kpi icon={AlertTriangle} label="At-risk students" value={String(risk.length)} sub="Average below the pass mark" tone={risk.length ? "bad" : "good"} />
       </div>

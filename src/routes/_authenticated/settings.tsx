@@ -201,7 +201,7 @@ function SchoolDetails({ canEdit }: { canEdit: boolean }) {
           </div>
           <Input aria-label="Current academic year" value={form.current_academic_year} disabled={!canEdit || automaticYear} onChange={(e) => setForm({ ...form, current_academic_year: e.target.value })} />
         </div>
-        {f("pass_mark", "Pass mark (average out of 100)")}
+        {f("pass_mark", "Subject pass mark (out of 100)")}
       </div>
       <fieldset className="mt-6" disabled={!canEdit}>
         <legend className="text-xs text-muted-foreground">Logo on printed papers (rosters, report cards, transcripts)</legend>
