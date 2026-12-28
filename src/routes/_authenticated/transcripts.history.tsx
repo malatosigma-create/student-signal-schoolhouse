@@ -68,6 +68,12 @@ function HistoryPage() {
 
   const transcript = useMemo(() => (student ? computeTranscript(student, subjects, saved) : null), [student, subjects, saved]);
   const savedIndex = useMemo(() => indexMarks(saved), [saved]);
+  // Subjects each grade takes, and every subject across the four grades, for the single entry table.
+  const gradeSubjects = useMemo(
+    () => new Map(GRADES.map((g) => [g as number, new Set(subjectsFor(subjects, g, g >= 11 ? (student?.stream ?? null) : null).map((sub) => sub.id))])),
+    [subjects, student?.stream],
+  );
+  const allSubjects = useMemo(() => subjects.filter((sub) => [...gradeSubjects.values()].some((set) => set.has(sub.id))), [subjects, gradeSubjects]);
   const dirty = student
     ? GRADES.some((g) => subjectsFor(subjects, g, g >= 11 ? student.stream : null).some((sub) => [1, 2].some((sem) => {
         const before = savedIndex.get(`${student.id}:${sub.id}:${g}:${sem}`);
@@ -116,7 +122,7 @@ function HistoryPage() {
       <PageHeader
         eyebrow="Grade 12 · Grades 9 – 12 records"
         title="Historical marks"
-        description="Record each Grade 12 student's marks from Grades 9, 10, 11 and 12. Saved marks feed their transcript, cumulative average, GPA and rank straight away."
+        description="Record each Grade 12 student's marks from Grades 9, 10, 11 and 12. Saved marks feed their transcript, cumulative average and ranks straight away."
         actions={<Button asChild variant="ghost"><Link to="/transcripts"><ArrowLeft /> All transcripts</Link></Button>}
       />
 
@@ -146,51 +152,65 @@ function HistoryPage() {
             <Chip label="Stream" value={streamLabel(student.stream)} />
             {transcript.years.map((y) => <Chip key={y.grade} label={`Grade ${y.grade}`} value={fmt(y.annualAverage, 2)} />)}
             <Chip label="Cumulative avg" value={fmt(transcript.cumulativeAverage, 2)} gold />
-            <Chip label="GPA (4.0)" value={fmt(transcript.gpa, 2)} gold />
-            <Chip label="Years" value={`${transcript.yearsCompleted} / 4`} />
           </div>
         )}
       </GlassCard>
 
       {!grade12.length && <p className="mt-6 text-sm text-muted-foreground">There are no Grade 12 students yet.</p>}
       {student && (
-        <div className="mt-4 grid gap-4 xl:grid-cols-2">
-          {GRADES.map((g) => {
-            const list = subjectsFor(subjects, g, g >= 11 ? student.stream : null);
-            return (
-              <GlassCard key={g} className="overflow-hidden">
-                <div className="flex items-baseline justify-between border-b border-glass-border px-4 py-3">
-                  <h2 className="text-lg font-semibold">Grade {g}</h2>
-                  <span className="text-xs text-gold">{historicalAcademicYear(student.academic_year || year, 12, g)}</span>
-                </div>
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <tr><th className="px-4 py-2">Subject</th><th className="w-24 px-2 py-2 text-center">Sem I</th><th className="w-24 px-2 py-2 text-center">Sem II</th></tr>
-                  </thead>
-                  <tbody>
-                    {list.map((sub) => (
-                      <tr key={sub.id} className="border-t border-glass-border/60">
-                        <td className="px-4 py-1.5">{sub.name}</td>
-                        {[1, 2].map((sem) => {
-                          const k = cellKey(sub.id, g, sem);
-                          const v = values[k] ?? "";
-                          const bad = v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 100);
-                          return (
-                            <td key={sem} className="px-2 py-1.5">
-                              <Input inputMode="decimal" aria-label={`Grade ${g} ${sub.name} semester ${sem}`} value={v} disabled={marksQ.isLoading}
-                                onChange={(e) => setValues((cur) => ({ ...cur, [k]: e.target.value }))}
-                                className={cn("h-8 text-center tabular", bad && "border-destructive text-destructive")} />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </GlassCard>
-            );
-          })}
-        </div>
+        <GlassCard className="mt-4 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead className="text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th rowSpan={2} className="px-4 py-2 text-left align-bottom">Subject</th>
+                  {GRADES.map((g) => (
+                    <th key={g} colSpan={2} className="border-l border-glass-border px-2 pt-3 text-center">
+                      <span className="text-sm font-semibold normal-case tracking-normal text-foreground">Grade {g}</span>
+                      <span className="ml-2 normal-case tracking-normal text-gold">{historicalAcademicYear(student.academic_year || year, 12, g)}</span>
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {GRADES.flatMap((g) => [1, 2].map((sem) => (
+                    <th key={`${g}-${sem}`} className={cn("px-1 py-2 text-center font-medium", sem === 1 && "border-l border-glass-border")}>Sem {sem === 1 ? "I" : "II"}</th>
+                  )))}
+                </tr>
+              </thead>
+              <tbody>
+                {allSubjects.map((sub) => (
+                  <tr key={sub.id} className="border-t border-glass-border/60">
+                    <td className="px-4 py-1.5">{sub.name}</td>
+                    {GRADES.flatMap((g) => [1, 2].map((sem) => {
+                      const k = cellKey(sub.id, g, sem);
+                      const v = values[k] ?? "";
+                      const bad = v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 100);
+                      const taught = gradeSubjects.get(g)?.has(sub.id) ?? false;
+                      return (
+                        <td key={k} className={cn("px-1 py-1.5", sem === 1 && "border-l border-glass-border")}>
+                          {taught ? (
+                            <Input inputMode="decimal" aria-label={`Grade ${g} ${sub.name} semester ${sem}`} value={v} disabled={marksQ.isLoading}
+                              onChange={(e) => setValues((cur) => ({ ...cur, [k]: e.target.value }))}
+                              className={cn("h-8 min-w-14 px-1 text-center tabular", bad && "border-destructive text-destructive")} />
+                          ) : <p className="text-center text-muted-foreground">—</p>}
+                        </td>
+                      );
+                    }))}
+                  </tr>
+                ))}
+                {transcript && (
+                  <tr className="border-t border-glass-border bg-muted/30 font-semibold">
+                    <td className="px-4 py-2">Average</td>
+                    {transcript.years.flatMap((y) => [y.sem1Average, y.sem2Average].map((avg, i) => (
+                      <td key={`${y.grade}-${i}`} className={cn("px-1 py-2 text-center tabular", i === 0 && "border-l border-glass-border")}>{fmt(avg, 2)}</td>
+                    )))}
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t border-glass-border px-4 py-2 text-xs text-muted-foreground">One row per subject, all four grades side by side. A dash marks a subject that grade does not take. Averages update after you save.</p>
+        </GlassCard>
       )}
     </div>
   );

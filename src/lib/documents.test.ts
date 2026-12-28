@@ -60,3 +60,12 @@ describe("Grade 12 student portal stages", () => {
     expect(grade12PortalStage({ sem1: true, sem2: true })).toBe("transcript");
   });
 });
+
+describe("age printed on the transcript", () => {
+  it("counts whole years and waits for the birthday", async () => {
+    const { ageOn } = await import("./documents");
+    expect(ageOn("2008-06-18", new Date(2026, 5, 17))).toBe(17);
+    expect(ageOn("2008-06-18", new Date(2026, 5, 18))).toBe(18);
+    expect(ageOn(null)).toBeNull();
+  });
+});

@@ -1,3 +1,4 @@
+import { promotionRuleNote } from "@/lib/grading";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -125,10 +126,7 @@ function RostersPage() {
     [classStudents, classSubjects, marksQ.data, sel.grade, passMark],
   );
 
-  const passOf = (r: ClassResultRow) => {
-    const avg = pickPeriod(r, period).average;
-    return avg === null ? null : avg >= passMark;
-  };
+  const passOf = (r: ClassResultRow) => r.passes[period === "1" ? "sem1" : period === "2" ? "sem2" : "annual"];
   const stats = {
     total: rows.length,
     m: rows.filter((r) => r.student.gender === "M").length,
@@ -276,7 +274,7 @@ function RostersPage() {
             </div>
           </div>
           <p className="relative mt-3 text-[9px] text-muted-foreground">
-            Pass mark {passMark}. Average = mean of subject scores{period === "annual" ? "; annual average = mean of Semester I and II averages" : ""}. Generated {new Date().toLocaleDateString()}.
+            {promotionRuleNote(passMark, sel.grade)} Average = mean of subject scores{period === "annual" ? "; annual average = mean of Semester I and II averages" : ""}. Generated {new Date().toLocaleDateString()}.
           </p>
         </article>
       </div>

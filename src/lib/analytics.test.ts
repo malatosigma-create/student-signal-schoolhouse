@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atRisk, averageCumulativeGpa, bandCounts, genderSplit, groupStats, passRate, schoolResults, subjectRanking, topPerformers } from "./analytics";
+import { atRisk, bandCounts, genderSplit, groupStats, passRate, schoolResults, subjectRanking, topPerformers } from "./analytics";
 import type { Mark, Student, Subject } from "./school";
 
 const subject = (code: string): Subject => ({ id: code, code, name: code, grades: [9, 10, 11, 12], streams: [], sort_order: 0, created_at: "" });
@@ -14,9 +14,9 @@ const marks = [mark("a", "ENG", 90), mark("a", "MATH", 80), mark("b", "ENG", 40)
 const rows = schoolResults(students, subjects, marks, 50);
 
 describe("analytics", () => {
-  it("passes students whose average reaches 50", () => {
+  it("counts students the promotion rule promotes", () => {
     expect(passRate([50, 49.99, 80, null], 50)).toBe(66.7);
-    expect(groupStats(rows, 50)).toMatchObject({ enrolled: 4, scored: 4, passRate: 75 });
+    expect(groupStats(rows)).toMatchObject({ enrolled: 4, scored: 4, passRate: 75 });
   });
   it("ranks each class separately", () => {
     expect(rows.find((r) => r.student.id === "a")?.rank.annual).toBe(1);
@@ -25,14 +25,14 @@ describe("analytics", () => {
   it("groups students into A, B, C, D and F bands", () => {
     expect(bandCounts([95, 85, 80, 72, 55, 45, 42, 10, null])).toEqual({ A: 3, B: 1, C: 2, D: 1, F: 1 });
   });
-  it("lists at-risk students below the pass mark, weakest first", () => {
-    expect(atRisk(rows, 50).map((r) => r.student.id)).toEqual(["b"]);
+  it("lists students who are not promoted, weakest first", () => {
+    expect(atRisk(rows).map((r) => r.student.id)).toEqual(["b"]);
   });
   it("orders top performers by average", () => {
     expect(topPerformers(rows, 2).map((r) => r.student.id)).toEqual(["a", "c"]);
   });
   it("splits performance by gender", () => {
-    const split = genderSplit(rows, 50);
+    const split = genderSplit(rows);
     expect(split.male.average).toBe(73);
     expect(split.female.passRate).toBe(50);
   });
@@ -40,8 +40,5 @@ describe("analytics", () => {
     const ranking = subjectRanking(rows, subjects, 50);
     expect(ranking.map((s) => s.subject.code)).toEqual(["MATH", "ENG"]);
     expect(ranking[1]).toMatchObject({ highest: 90, lowest: 40, average: 65 });
-  });
-  it("averages each student's 4.0 GPA", () => {
-    expect(averageCumulativeGpa([students[0]!, students[1]!], subjects, marks)).toBe(2.69);
   });
 });
