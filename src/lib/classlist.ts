@@ -139,3 +139,8 @@ export function assignCodes(
     return { ...r, student_code: code };
   });
 }
+
+/** Restricts an import to the chosen grade and the target year, never another year from the file. */
+export function scopeImport(rows: ImportRow[], grade: string, year: string): ImportRow[] {
+  return rows.filter((r) => grade === "all" || r.grade === Number(grade)).map((r) => ({ ...r, academic_year: year }));
+}

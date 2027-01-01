@@ -34,3 +34,12 @@ describe("class list import", () => {
     expect(out.map((r) => r.student_code)).toEqual(["BH19-0008", "BH19-0007"]);
   });
 });
+
+it("imports only the chosen grade into the chosen year", async () => {
+ const { scopeImport } = await import("./classlist");
+ const rows = parseClassSheets([sheet("9A", "GRADE 9A", [[1, "One", "Father", "Grandfather", "M"]]), sheet("10A", "GRADE 10A", [[1, "Two", "Father", "Grandfather", "F"]])], "2019 E.C.").rows;
+ expect(scopeImport(rows, "9", "2020 E.C.")).toHaveLength(1);
+ expect(scopeImport(rows, "9", "2020 E.C.")[0]).toMatchObject({ grade: 9, academic_year: "2020 E.C." });
+ expect(scopeImport(rows, "all", "2020 E.C.")).toHaveLength(2);
+ expect(scopeImport(rows, "", "2020 E.C.")).toHaveLength(0);
+});

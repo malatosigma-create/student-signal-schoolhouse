@@ -1,3 +1,4 @@
+import { matchMarkStudent } from "@/lib/marks-import";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -189,20 +190,15 @@ function MarksPage() {
   async function importSheet(file: File) {
     try {
       const rows = await readSpreadsheet(file);
-      const byCode = new Map(classStudents.map((s) => [s.student_code.toLowerCase(), s]));
-      const normalizeName = (name: unknown) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-      const byName = new Map<string, typeof classStudents>();
-      for (const st of classStudents) { const n = normalizeName(st.full_name); byName.set(n, [...(byName.get(n) ?? []), st]); }
       let count = 0;
       let unknown = 0;
       const nextDraft = { ...draft };
       const nextDirty = new Set(dirty);
       for (const r of rows) {
         const code = String(pick(r, "Student Code", "Student ID", "Code", "ID") ?? "").trim().toLowerCase();
-        const name = normalizeName(pick(r, "Full Name", "Student Name", "Name"));
-        const candidates = byName.get(name) ?? [];
+        const name = String(pick(r, "Full Name", "Student Name", "Name") ?? "");
         // An explicit ID is authoritative; otherwise only a unique exact full-name match is safe.
-        const st = code ? byCode.get(code) : candidates.length === 1 ? candidates[0] : undefined;
+        const st = matchMarkStudent(classStudents, code, name);
         if (!st) {
           if (code || name) unknown++;
           continue;

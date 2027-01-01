@@ -4,7 +4,7 @@ import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadWorkbook, readWorkbookSheets } from "@/lib/excel";
-import { assignCodes, codePrefix, parseClassSheets, type ImportRow } from "@/lib/classlist";
+import { assignCodes, codePrefix, parseClassSheets, scopeImport, type ImportRow } from "@/lib/classlist";
 import { studentsQuery } from "@/lib/queries";
 import { GRADES, chunk } from "@/lib/school";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ export function ImportStudentsDialog({
   const [gradeScope, setGradeScope] = useState("");
 
   const rows = useMemo(() => {
-    const scoped = parsed.filter((r) => gradeScope === "all" || r.grade === Number(gradeScope)).map((r) => ({ ...r, academic_year: academicYear }));
+    const scoped = scopeImport(parsed, gradeScope, academicYear);
     const withCodes = assignCodes(scoped, existing, codePrefix(academicYear));
     const seen = new Set<string>();
     return withCodes.filter((r) => (seen.has(r.student_code) ? false : (seen.add(r.student_code), true)));
