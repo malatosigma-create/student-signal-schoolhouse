@@ -6,7 +6,7 @@ import { KeyRound, ArrowUpCircle, FileDown, GraduationCap, Pencil, Search, Trash
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { detectedSections } from "@/lib/student-filters";
-import { settingsQuery, studentsQuery } from "@/lib/queries";
+import { availableYears, enrollmentsQuery, settingsQuery, studentsInYear, studentsQuery } from "@/lib/queries";
 import { GRADES, chunk, genderLabel, streamLabel, type Student } from "@/lib/school";
 import { downloadWorkbook } from "@/lib/excel";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -49,9 +49,15 @@ const ALL = "all";
 
 function StudentsPage() {
   const qc = useQueryClient();
-  const { data: students = [], isLoading } = useQuery(studentsQuery);
+  const { data: allStudents = [], isLoading } = useQuery(studentsQuery);
+  const { data: enrollments = [] } = useQuery(enrollmentsQuery);
   const { data: settings } = useQuery(settingsQuery);
-  const year = settings?.current_academic_year ?? "";
+  const currentYear = settings?.current_academic_year ?? "";
+  const [chosenYear, setChosenYear] = useState("");
+  const year = chosenYear || currentYear;
+  const years = availableYears(allStudents, enrollments, currentYear);
+  const students = studentsInYear(allStudents, enrollments, year);
+  const historical = year !== currentYear;
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState(ALL);
   const [section, setSection] = useState(ALL);
@@ -91,16 +97,11 @@ function StudentsPage() {
   async function promote() {
     const targets = filtered.filter((s) => s.status === "active");
     try {
-      for (const g of [12, 11, 10, 9]) {
-        const ids = targets.filter((s) => s.grade === g).map((s) => s.id);
-        for (const batch of chunk(ids, 200)) {
-          const patch = g === 12 ? { status: "graduated" } : { grade: g + 1, academic_year: year };
-          const { error } = await supabase.from("students").update(patch).in("id", batch);
-          if (error) throw error;
-        }
-      }
-      qc.invalidateQueries({ queryKey: ["students"] });
-      toast.success(`${targets.length} students promoted`);
+      const { data, error } = await supabase.rpc("promote_students", { _ids: targets.map((s) => s.id) });
+      if (error) throw error;
+      await Promise.all([qc.invalidateQueries({ queryKey: ["students"] }), qc.invalidateQueries({ queryKey: ["enrollments"] })]);
+      const result = data?.[0];
+      toast.success(`${result?.promoted ?? 0} promoted, ${result?.graduated ?? 0} graduated${result?.skipped ? `, ${result.skipped} already in the next year` : ""}`);
     } catch (e) {
       toast.error((e as { message?: string }).message ?? "Promotion failed");
     }
@@ -143,18 +144,20 @@ function StudentsPage() {
         description="Register, import and organise students by grade, section and stream."
         actions={
           <>
-            <Button variant="outline" onClick={() => setPromoteOpen(true)} disabled={!filtered.some((s) => s.status === "active")}>
+            <Button variant="outline" onClick={() => setPromoteOpen(true)} disabled={historical || !filtered.some((s) => s.status === "active")}>
               <ArrowUpCircle /> Promote
             </Button>
             <Button variant="outline" onClick={exportList}><FileDown /> Export</Button>
             <Button variant="outline" onClick={exportLogins}><KeyRound /> Student passwords</Button>
-            <Button variant="outline" onClick={() => setImportOpen(true)}><Upload /> Import</Button>
-            <Button onClick={() => { setEditing(null); setDialogOpen(true); }}><UserPlus /> Register</Button>
+            <Button variant="outline" disabled={historical} onClick={() => setImportOpen(true)}><Upload /> Import</Button>
+            <Button disabled={historical} onClick={() => { setEditing(null); setDialogOpen(true); }}><UserPlus /> Register</Button>
           </>
         }
       />
 
       <div className="glass mb-4 flex flex-wrap items-center gap-3 rounded-2xl p-4">
+        {years.length > 1 && <Select value={year} onValueChange={setChosenYear}><SelectTrigger aria-label="Academic year" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent></Select>}
+        {historical && <p className="w-full text-sm text-gold">Saved enrollment for {year}. Switch to {currentYear} to edit current students.</p>}
         <div className="relative min-w-[220px] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by name, ID or admission no." value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
@@ -217,10 +220,10 @@ function StudentsPage() {
                       <Button variant="ghost" size="icon" asChild aria-label="Transcript">
                         <Link to="/transcripts/$studentId" params={{ studentId: s.id }}><GraduationCap /></Link>
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => { setEditing(s); setDialogOpen(true); }}>
+                      <Button variant="ghost" size="icon" disabled={historical} aria-label="Edit" onClick={() => { setEditing(s); setDialogOpen(true); }}>
                         <Pencil />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => setDeleting(s)}>
+                      <Button variant="ghost" size="icon" disabled={historical} aria-label="Delete" onClick={() => setDeleting(s)}>
                         <Trash2 className="text-destructive" />
                       </Button>
                     </div>
@@ -256,9 +259,7 @@ function StudentsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Promote {filtered.filter((s) => s.status === "active").length} active students?</AlertDialogTitle>
             <AlertDialogDescription>
-              Students in the current list move up one grade (academic year set to {year}). Grade 12 students are marked
-              as graduated. Marks already recorded stay with their original grade. Grade 10 → 11 students keep no stream
-              until you set one.
+              This saves each student's closing-year enrollment, then moves Grades 9–11 into the next academic year (9 → 10, 10 → 11, 11 → 12). Grade 12 graduates. Existing marks and login passwords stay intact. Students already in the next year are skipped. Grade 10 → 11 uses the section's default stream; you can edit it afterward.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

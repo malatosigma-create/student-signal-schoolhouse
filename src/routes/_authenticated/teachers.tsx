@@ -77,6 +77,7 @@ function TeachersPage() {
   function openNew() {
     setEditor({ id: null, name: "", phone: "", email: "", qualification: "", username: "", password: randomPassword(), createLogin: true, classValue: "", homeroom: false, subjectIds: [] });
   }
+  const [bulk, setBulk] = useState<{ teacher: string; name: string; subject: string; classes: string[] } | null>(null);
   const [creds, setCreds] = useState<Credential[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loginFor, setLoginFor] = useState<{ id: string; name: string; username: string; password: string } | null>(null);
@@ -284,6 +285,7 @@ function TeachersPage() {
                           </div>
                         </div>
                       ))}
+                      <Button size="sm" variant="outline" onClick={() => setBulk({ teacher: t.id, name: t.full_name, subject: "", classes: [] })}>Assign subject to multiple classes</Button>
                       <Select value="" onValueChange={(v) => assign(t.id, v)}>
                         <SelectTrigger className="h-7 w-28 text-xs" aria-label={`Assign class to ${t.full_name}`}><SelectValue placeholder="+ Class" /></SelectTrigger>
                         <SelectContent>
@@ -322,6 +324,15 @@ function TeachersPage() {
           </table>
         </div>
       </GlassCard>
+
+      <Dialog open={!!bulk} onOpenChange={(o) => !o && setBulk(null)}><DialogContent className="glass-strong sm:max-w-xl"><DialogHeader><DialogTitle>Assign subject to multiple classes</DialogTitle><DialogDescription>{bulk?.name} — select one subject, then any number of classes.</DialogDescription></DialogHeader>{bulk && <>
+        <Select value={bulk.subject} onValueChange={(subject) => setBulk({ ...bulk, subject, classes: [] })}><SelectTrigger aria-label="Multiple-class subject"><SelectValue placeholder="Choose subject" /></SelectTrigger><SelectContent>{subjects.map((sub) => <SelectItem key={sub.id} value={sub.id}>{sub.name}</SelectItem>)}</SelectContent></Select>
+        <div className="grid max-h-72 grid-cols-3 gap-3 overflow-auto">{classes.filter((c) => subjectsFor(subjects, c.grade, defaultStream(c.grade, c.section)).some((sub) => sub.id === bulk.subject)).map((c) => { const value = `${c.grade}|${c.section}`; return <label key={value} className="flex items-center gap-2"><Checkbox checked={bulk.classes.includes(value)} onCheckedChange={(v) => setBulk({ ...bulk, classes: v === true ? [...bulk.classes, value] : bulk.classes.filter((x) => x !== value) })} />{c.grade}{c.section}</label>; })}</div>
+        <Button disabled={!bulk.subject || !bulk.classes.length || !!busy} onClick={async () => { setBusy("bulk"); try { for (const value of bulk.classes) { const [g, sec] = value.split("|"); if (!g || !sec) continue; const teacher = teachers.find((t) => t.id === bulk.teacher); let id = teacher?.teacher_classes.find((c) => c.grade === Number(g) && c.section === sec)?.id;
+          if (!id) { const { data, error } = await supabase.from("teacher_classes").insert({ teacher_id: bulk.teacher, grade: Number(g), section: sec }).select("id").single(); if (error) throw error; id = data.id; }
+          const { error } = await supabase.from("teacher_subjects").upsert({ class_id: id, subject_id: bulk.subject }, { onConflict: "class_id,subject_id" }); if (error) throw error;
+        } toast.success(`Subject assigned to ${bulk.classes.length} classes`); setBulk(null); } catch (err) { toast.error((err as { message?: string }).message ?? "Could not assign classes"); } finally { setBusy(null); refresh(); } }}>Save assignments</Button>
+      </>}</DialogContent></Dialog>
 
       <Dialog open={!!editor} onOpenChange={(o) => { if (!o && !busy) setEditor(null); }}>
         <DialogContent className="glass-strong max-h-[90vh] overflow-y-auto sm:max-w-2xl">

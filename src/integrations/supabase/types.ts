@@ -616,6 +616,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_registration: {
+        Args: { _code: string; _registration: string; _section: string }
+        Returns: string
+      }
       check_student_login: {
         Args: { _code: string; _password: string }
         Returns: {
@@ -689,14 +693,14 @@ export type Database = {
       }
       submit_registration: {
         Args: {
-          _date_of_birth: string
+          _date_of_birth?: string
           _full_name: string
           _gender: string
-          _grade: number
-          _guardian_name: string
-          _phone: string
-          _previous_school: string
-          _stream: string
+          _grade?: number
+          _guardian_name?: string
+          _phone?: string
+          _previous_school?: string
+          _stream?: string
         }
         Returns: string
       }

@@ -6,9 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { downloadWorkbook, readWorkbookSheets } from "@/lib/excel";
 import { assignCodes, codePrefix, parseClassSheets, type ImportRow } from "@/lib/classlist";
 import { studentsQuery } from "@/lib/queries";
-import { chunk } from "@/lib/school";
+import { GRADES, chunk } from "@/lib/school";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function ImportStudentsDialog({
   open,
@@ -26,12 +28,14 @@ export function ImportStudentsDialog({
   const [errors, setErrors] = useState<string[]>([]);
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [gradeScope, setGradeScope] = useState("");
 
   const rows = useMemo(() => {
-    const withCodes = assignCodes(parsed, existing, codePrefix(academicYear));
+    const scoped = parsed.filter((r) => gradeScope === "all" || r.grade === Number(gradeScope)).map((r) => ({ ...r, academic_year: academicYear }));
+    const withCodes = assignCodes(scoped, existing, codePrefix(academicYear));
     const seen = new Set<string>();
     return withCodes.filter((r) => (seen.has(r.student_code) ? false : (seen.add(r.student_code), true)));
-  }, [parsed, existing, academicYear]);
+  }, [parsed, existing, academicYear, gradeScope]);
 
   const byClass = useMemo(() => {
     const m = new Map<string, number>();
@@ -57,6 +61,8 @@ export function ImportStudentsDialog({
   async function importAll() {
     setBusy(true);
     try {
+      const conflicts = rows.filter((r) => existing.some((s) => s.student_code === r.student_code && (s.grade !== r.grade || s.academic_year !== academicYear)));
+      if (conflicts.length) throw new Error("Some IDs belong to students in another grade or year. Correct those IDs before importing; those records will not be overwritten.");
       for (const batch of chunk(rows, 300)) {
         const { error } = await supabase.from("students").upsert(batch, { onConflict: "student_code" });
         if (error) throw error;
@@ -83,6 +89,8 @@ export function ImportStudentsDialog({
             the template. Student IDs are created automatically; students already registered are updated, not doubled.
           </DialogDescription>
         </DialogHeader>
+        <Select value={gradeScope} onValueChange={setGradeScope}><SelectTrigger aria-label="Import grade"><SelectValue placeholder="Choose grades to import first" /></SelectTrigger><SelectContent>{GRADES.map((g) => <SelectItem key={g} value={String(g)}>Grade {g} only</SelectItem>)}<SelectItem value="all">All grades</SelectItem></SelectContent></Select>
+        <p className="text-xs text-muted-foreground">Only the chosen grades for {academicYear} are imported. Other grades and previous-year records stay untouched; no students are deleted.</p>
         <input
           ref={input}
           type="file"
@@ -97,7 +105,7 @@ export function ImportStudentsDialog({
         />
         <button
           type="button"
-          onClick={() => input.current?.click()}
+          disabled={!gradeScope} onClick={() => input.current?.click()}
           className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-azure/50 bg-azure-soft px-6 py-8 text-center transition hover:border-azure"
         >
           <Upload className="h-8 w-8 text-azure" />

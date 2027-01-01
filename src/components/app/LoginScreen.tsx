@@ -1,4 +1,5 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -30,6 +31,7 @@ async function rolesOf(userId: string) {
 
 export function LoginScreen({ portal = "staff" }: { portal?: "staff" | "student" }) {
   const navigate = useNavigate();
+  const { data: registrationOpen } = useQuery({ queryKey: ["registration-open"], enabled: portal === "student", queryFn: async () => { const { data, error } = await supabase.rpc("registration_is_open"); if (error) throw error; return data; } });
   const checkResult = useServerFn(getMyResult);
   const [who, setWho] = useState<Who>(portal === "student" ? "student" : "admin");
   const [id, setId] = useState("");
@@ -182,6 +184,7 @@ export function LoginScreen({ portal = "staff" }: { portal?: "staff" | "student"
                 {student ? "See my results" : `Sign in as ${tab.label.toLowerCase()}`}
               </Button>
             </form>
+            {student && registrationOpen && <Button asChild variant="outline" className="mt-5 w-full"><Link to="/register">Student registration is open — apply here</Link></Button>}
             <p className="mt-5 text-center text-xs text-muted-foreground">
               {student
                 ? "Your Student ID and password are given by the school office."

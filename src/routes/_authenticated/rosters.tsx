@@ -10,7 +10,7 @@ import { myTeachingQuery } from "@/lib/teacher-workflow";
 import { ROSTER_GRADES, hasRoster, logoStyle } from "@/lib/documents";
 import { defaultStream } from "@/lib/school";
 import { reportCards } from "@/lib/results";
-import { settingsQuery, studentsQuery, subjectsQuery, useClassMarks } from "@/lib/queries";
+import { availableYears, enrollmentsQuery, settingsQuery, studentsInYear, studentsQuery, subjectsQuery, useClassMarks } from "@/lib/queries";
 import { classLabel, subjectsFor } from "@/lib/school";
 import { computeClassResults, fmt, type ClassResultRow, type Period } from "@/lib/results";
 import { downloadWorkbook } from "@/lib/excel";
@@ -50,10 +50,15 @@ function cellFor(row: ClassResultRow, subjectId: string, period: Period) {
 }
 
 function RostersPage() {
-  const { data: students = [] } = useQuery(studentsQuery);
+  const { data: allStudents = [] } = useQuery(studentsQuery);
+  const { data: enrollments = [] } = useQuery(enrollmentsQuery);
   const { data: subjects = [] } = useQuery(subjectsQuery);
   const { data: settings } = useQuery(settingsQuery);
   const [sel, setSel] = useState<ClassSelection>({ grade: 9, section: "A", stream: null });
+  const [chosenYear, setChosenYear] = useState("");
+  const year = chosenYear || settings?.current_academic_year || "";
+  const years = availableYears(allStudents, enrollments, settings?.current_academic_year ?? "");
+  const students = studentsInYear(allStudents, enrollments, year);
   const [period, setPeriod] = useState<Period>("annual");
   const passMark = Number(settings?.pass_mark ?? 50);
 
@@ -74,7 +79,7 @@ function RostersPage() {
     registrar: settings?.registrar_name ?? "",
     logo: logoStyle(settings?.document_logo),
   };
-  const year = settings?.current_academic_year ?? "";
+
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
     try { await fn(); } catch (e) { toast.error((e as Error).message || "Could not create file"); } finally { setBusy(null); }
@@ -191,6 +196,7 @@ function RostersPage() {
         <span>Grades 9–11 · Grade 12 receives transcripts, not promotional rosters.</span>
         {!teacherOnly && <Button asChild variant="ghost" size="sm"><Link to="/transcripts">Grade 12 transcripts →</Link></Button>}
       </div>
+      {years.length > 1 && <Select value={year} onValueChange={setChosenYear}><SelectTrigger aria-label="Roster academic year" className="mb-4 w-44"><SelectValue /></SelectTrigger><SelectContent>{years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent></Select>}
       <ClassPicker value={sel} onChange={setSel} sections={sections} grades={ROSTER_GRADES} classes={teacherOnly ? (myClasses ?? []).filter((c) => hasRoster(c.grade)) : undefined}>
         <Pick label="Period">
           <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>

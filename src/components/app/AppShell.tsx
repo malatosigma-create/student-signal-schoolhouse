@@ -35,6 +35,7 @@ type Access = "staff" | "admin" | "teacher" | "all";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, access: "all" },
   { to: "/students", label: "Students", icon: Users, access: "staff" },
+  { to: "/registrations", label: "Registrations", icon: Users, access: "staff" },
   { to: "/teachers", label: "Teachers", icon: Presentation, access: "admin" },
   { to: "/marks", label: "Marks Entry", icon: ClipboardList, access: "all" },
   { to: "/results", label: "Results Inbox", icon: Inbox, access: "all" },

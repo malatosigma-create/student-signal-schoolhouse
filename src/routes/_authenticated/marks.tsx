@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { FileSpreadsheet, Loader2, Lock, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +40,7 @@ function MarksPage() {
   const { data: subjects = [] } = useQuery(subjectsQuery);
   const { data: settings } = useQuery(settingsQuery);
   const [sel, setSel] = useState<ClassSelection>({ grade: 9, section: "A", stream: null });
+  const [search, setSearch] = useState("");
   const [semester, setSemester] = useState<1 | 2>(1);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [dirty, setDirty] = useState<Set<string>>(new Set());
@@ -51,7 +53,7 @@ function MarksPage() {
   const { data: teaching = [] } = useQuery({ ...myTeachingQuery, enabled: teacherOnly });
   const { data: subjectSubs = [] } = useQuery(subjectSubmissionsQuery(settings?.current_academic_year ?? ""));
   const assigned = assignedSubjectIds(teaching, sel.grade, sel.section);
-  const subjectLocked = (subjectId: string) => teacherOnly && subjectSubs.some((x) => x.grade === sel.grade && x.section === sel.section && x.semester === semester && x.subject_id === subjectId && x.status !== "returned");
+  const subjectLocked = (subjectId: string) => teacherOnly && (!assigned.has(subjectId) || subjectSubs.some((x) => x.grade === sel.grade && x.section === sel.section && x.semester === semester && x.subject_id === subjectId && x.status !== "returned"));
   const submission = submissions.find((x) => x.grade === sel.grade && x.section === sel.section && x.semester === semester);
   const locked = teacherOnly && (submission?.status === "submitted" || submission?.status === "approved");
 
@@ -70,7 +72,8 @@ function MarksPage() {
     () => students.filter((s) => inClass(s, sel)).sort((a, b) => a.full_name.localeCompare(b.full_name)),
     [students, sel],
   );
-  const classSubjects = useMemo(() => subjectsFor(subjects, sel.grade, sel.stream).filter((s) => !teacherOnly || assigned.has(s.id)), [subjects, sel, teaching, teacherOnly]);
+  const homeroom = teaching.some((c) => c.grade === sel.grade && c.section === sel.section && c.is_homeroom);
+  const classSubjects = useMemo(() => subjectsFor(subjects, sel.grade, sel.stream).filter((s) => !teacherOnly || homeroom || assigned.has(s.id)), [subjects, sel, teaching, teacherOnly, homeroom]);
   const ids = useMemo(() => classStudents.map((s) => s.id), [classStudents]);
   const marksQ = useClassMarks(ids, sel.grade, settings?.current_academic_year ?? "");
 
@@ -187,15 +190,21 @@ function MarksPage() {
     try {
       const rows = await readSpreadsheet(file);
       const byCode = new Map(classStudents.map((s) => [s.student_code.toLowerCase(), s]));
+      const normalizeName = (name: unknown) => String(name ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      const byName = new Map<string, typeof classStudents>();
+      for (const st of classStudents) { const n = normalizeName(st.full_name); byName.set(n, [...(byName.get(n) ?? []), st]); }
       let count = 0;
       let unknown = 0;
       const nextDraft = { ...draft };
       const nextDirty = new Set(dirty);
       for (const r of rows) {
-        const code = String(pick(r, "Student Code", "Code", "ID") ?? "").trim().toLowerCase();
-        const st = byCode.get(code);
+        const code = String(pick(r, "Student Code", "Student ID", "Code", "ID") ?? "").trim().toLowerCase();
+        const name = normalizeName(pick(r, "Full Name", "Student Name", "Name"));
+        const candidates = byName.get(name) ?? [];
+        // An explicit ID is authoritative; otherwise only a unique exact full-name match is safe.
+        const st = code ? byCode.get(code) : candidates.length === 1 ? candidates[0] : undefined;
         if (!st) {
-          if (code) unknown++;
+          if (code || name) unknown++;
           continue;
         }
         for (const sub of classSubjects) {
@@ -211,7 +220,7 @@ function MarksPage() {
       setDraft(nextDraft);
       setDirty(nextDirty);
       toast.success(`${count} marks loaded — review and press Save`, {
-        description: unknown ? `${unknown} rows had codes not in this class` : undefined,
+        description: unknown ? `${unknown} rows had an unknown ID or an unmatched/duplicate name` : undefined,
       });
     } catch {
       toast.error("Could not read that file");
@@ -253,6 +262,10 @@ function MarksPage() {
         </p>
       </ClassPicker>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Input aria-label="Filter students in marks" placeholder="Filter by student name or ID" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+        {submissions.filter((r) => r.status === "submitted" || r.status === "approved").filter((r) => !teacherOnly || teaching.some((c) => c.grade === r.grade && c.section === r.section && c.is_homeroom)).map((r) => <Button key={r.id} size="sm" variant="outline" onClick={() => { if (dirty.size && !confirm("Discard unsaved marks?")) return; setSel({ grade: r.grade, section: r.section, stream: defaultStream(r.grade, r.section) }); setSemester(r.semester === 1 ? 1 : 2); }}>{r.grade}{r.section} · Sem {r.semester} · {r.status === "approved" ? "Published" : "Sent to publish"}</Button>)}
+      </div>
       {teacherOnly && myClasses?.length === 0 && (
         <p className="mt-4 rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm text-gold">No class is assigned to you yet. Ask the admin to assign your class.</p>
       )}
@@ -276,9 +289,9 @@ function MarksPage() {
                     {s.code}
                   </th>
                 ))}
-                <th className="bg-popover px-3 py-3 text-right text-gold">{teacherOnly ? "Subject total" : "Total"}</th>
+                <th className="bg-popover px-3 py-3 text-right text-gold">{teacherOnly && !homeroom ? "Subject total" : "Total"}</th>
                 <th className="bg-popover px-3 py-3 text-right text-gold">Avg</th>
-                <th className="bg-popover px-3 py-3 text-right text-gold">{teacherOnly ? "Subject rank" : "Rank"}</th>
+                <th className="bg-popover px-3 py-3 text-right text-gold">{teacherOnly && !homeroom ? "Subject rank" : "Rank"}</th>
               </tr>
             </thead>
             <tbody>
@@ -288,7 +301,7 @@ function MarksPage() {
               {classStudents.length === 0 && (
                 <tr><td colSpan={classSubjects.length + 5} className="p-14 text-center text-muted-foreground">No students in this class yet.</td></tr>
               )}
-              {rowStats.map(({ s, total, average }, r) => (
+              {rowStats.filter(({ s }) => !search.trim() || `${s.full_name} ${s.student_code}`.toLowerCase().includes(search.trim().toLowerCase())).map(({ s, total, average }, r) => (
                 <tr key={s.id} className="group">
                   <td className="sticky left-0 border-b border-glass-border bg-background/95 px-3 py-1 text-xs text-muted-foreground">{r + 1}</td>
                   <td className="sticky left-[60px] border-b border-glass-border bg-background/95 px-3 py-1">

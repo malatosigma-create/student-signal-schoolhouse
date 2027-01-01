@@ -13,12 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as MyResultRouteImport } from './routes/my-result'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StudentPortalRouteImport } from './routes/student-portal'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMarksRouteImport } from './routes/_authenticated/marks'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedRegistrationsRouteImport } from './routes/_authenticated/registrations'
 import { Route as AuthenticatedResultsRouteImport } from './routes/_authenticated/results'
 import { Route as AuthenticatedRostersRouteImport } from './routes/_authenticated/rosters'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -46,6 +48,11 @@ const AuthRoute = AuthRouteImport.update({
 const MyResultRoute = MyResultRouteImport.update({
   id: '/my-result',
   path: '/my-result',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -78,6 +85,12 @@ const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRegistrationsRoute =
+  AuthenticatedRegistrationsRouteImport.update({
+    id: '/registrations',
+    path: '/registrations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedResultsRoute = AuthenticatedResultsRouteImport.update({
   id: '/results',
   path: '/results',
@@ -131,12 +144,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/my-result': typeof MyResultRoute
+  '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/marks': typeof AuthenticatedMarksRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/registrations': typeof AuthenticatedRegistrationsRoute
   '/results': typeof AuthenticatedResultsRoute
   '/rosters': typeof AuthenticatedRostersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -151,12 +166,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/my-result': typeof MyResultRoute
+  '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/marks': typeof AuthenticatedMarksRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/registrations': typeof AuthenticatedRegistrationsRoute
   '/results': typeof AuthenticatedResultsRoute
   '/rosters': typeof AuthenticatedRostersRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -173,12 +190,14 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/my-result': typeof MyResultRoute
+  '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/student-portal': typeof StudentPortalRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/marks': typeof AuthenticatedMarksRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/registrations': typeof AuthenticatedRegistrationsRoute
   '/_authenticated/results': typeof AuthenticatedResultsRoute
   '/_authenticated/rosters': typeof AuthenticatedRostersRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -195,12 +214,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/my-result'
+    | '/register'
     | '/reset-password'
     | '/student-portal'
     | '/analytics'
     | '/dashboard'
     | '/marks'
     | '/profile'
+    | '/registrations'
     | '/results'
     | '/rosters'
     | '/settings'
@@ -215,12 +236,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/my-result'
+    | '/register'
     | '/reset-password'
     | '/student-portal'
     | '/analytics'
     | '/dashboard'
     | '/marks'
     | '/profile'
+    | '/registrations'
     | '/results'
     | '/rosters'
     | '/settings'
@@ -236,12 +259,14 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/my-result'
+    | '/register'
     | '/reset-password'
     | '/student-portal'
     | '/_authenticated/analytics'
     | '/_authenticated/dashboard'
     | '/_authenticated/marks'
     | '/_authenticated/profile'
+    | '/_authenticated/registrations'
     | '/_authenticated/results'
     | '/_authenticated/rosters'
     | '/_authenticated/settings'
@@ -258,6 +283,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   MyResultRoute: typeof MyResultRoute
+  RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StudentPortalRoute: typeof StudentPortalRoute
   VerifyTokenRoute: typeof VerifyTokenRoute
@@ -291,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: '/my-result'
       fullPath: '/my-result'
       preLoaderRoute: typeof MyResultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -333,6 +366,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/registrations': {
+      id: '/_authenticated/registrations'
+      path: '/registrations'
+      fullPath: '/registrations'
+      preLoaderRoute: typeof AuthenticatedRegistrationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/results': {
@@ -406,6 +446,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedMarksRoute: typeof AuthenticatedMarksRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedRegistrationsRoute: typeof AuthenticatedRegistrationsRoute
   AuthenticatedResultsRoute: typeof AuthenticatedResultsRoute
   AuthenticatedRostersRoute: typeof AuthenticatedRostersRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -421,6 +462,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedMarksRoute: AuthenticatedMarksRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedRegistrationsRoute: AuthenticatedRegistrationsRoute,
   AuthenticatedResultsRoute: AuthenticatedResultsRoute,
   AuthenticatedRostersRoute: AuthenticatedRostersRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
@@ -440,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   MyResultRoute: MyResultRoute,
+  RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StudentPortalRoute: StudentPortalRoute,
   VerifyTokenRoute: VerifyTokenRoute,
