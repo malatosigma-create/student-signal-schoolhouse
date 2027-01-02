@@ -59,7 +59,7 @@ function AnalyticsPage() {
     },
   });
 
-  const active = useMemo(() => students.filter((s) => s.status === "active"), [students]);
+  const active = useMemo(() => students.filter((s) => s.status === "active" && s.academic_year === year), [students, year]);
   const allMarks = useMemo(() => marksQ.data ?? [], [marksQ.data]);
   const rows = useMemo(
     () => schoolResults(active, subjects, allMarks.filter((m) => m.academic_year === year), passMark),

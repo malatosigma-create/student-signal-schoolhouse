@@ -56,7 +56,7 @@ export const getMyResult = createServerFn({ method: "POST" })
     const resultYear = student.academic_year || year;
     const passMark = Number(settings?.pass_mark ?? 50);
 
-    let classQ = db.from("students").select("*").eq("grade", student.grade).eq("section", student.section).neq("status", "transferred");
+    let classQ = db.from("students").select("*").eq("grade", student.grade).eq("section", student.section).eq("academic_year", resultYear).neq("status", "transferred");
     if (student.grade >= 11 && student.stream) classQ = classQ.eq("stream", student.stream);
     const { data: classmates } = await classQ;
     const mates = (classmates ?? []) as Student[];

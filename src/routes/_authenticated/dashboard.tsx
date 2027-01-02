@@ -30,10 +30,10 @@ function Dashboard() {
   if (me?.teacherOnly) return <div>
     <PageHeader eyebrow={`Academic year ${settings?.current_academic_year ?? ""}`} title="Teacher dashboard" description={me.fullName || "My classes"} />
     <div className="mb-6 flex flex-wrap gap-3"><Button asChild><Link to="/marks"><ClipboardList /> My subject marks</Link></Button><Button asChild variant="outline"><Link to="/results"><BookOpenCheck /> Subject & homeroom results</Link></Button></div>
-    <div className="grid gap-4 sm:grid-cols-2">{teaching.map((c) => <GlassCard key={c.id} className="p-5"><h2 className="text-xl">Grade {c.grade}{c.section}</h2><p className="mt-2 text-gold text-sm">{c.is_homeroom ? "Homeroom teacher" : "Subject teacher"}</p><p className="mt-1 text-sm text-muted-foreground">{c.teacher_subjects.length} assigned subjects · {students.filter((s) => s.grade === c.grade && s.section === c.section).length} students</p></GlassCard>)}</div>
+    <div className="grid gap-4 sm:grid-cols-2">{teaching.map((c) => <GlassCard key={c.id} className="p-5"><h2 className="text-xl">Grade {c.grade}{c.section}</h2><p className="mt-2 text-gold text-sm">{c.is_homeroom ? "Homeroom teacher" : "Subject teacher"}</p><p className="mt-1 text-sm text-muted-foreground">{c.teacher_subjects.length} assigned subjects · {students.filter((s) => s.grade === c.grade && s.section === c.section && s.academic_year === settings?.current_academic_year).length} students</p></GlassCard>)}</div>
     {!teaching.length && <p className="text-muted-foreground">No classes assigned yet.</p>}
   </div>;
-  const active = students.filter((s) => s.status === "active");
+  const active = students.filter((s) => s.status === "active" && s.academic_year === settings?.current_academic_year);
   const byGrade = GRADES.map((g) => {
     const list = active.filter((s) => s.grade === g);
     return {

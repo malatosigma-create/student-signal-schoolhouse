@@ -53,3 +53,5 @@ use the editor.
 - Analytics figures are computed from `src/lib/analytics.ts` over rows the signed-in user may read; no separate grading math. Why: dashboards must agree with rosters and transcripts, and database permissions scope each role.
 - Staff accounts are created only through admin server functions; public sign-up is off and new accounts get no role automatically. Why: a role-less or self-made admin account must not be possible.
 - School logo files are bundled from `src/assets` (never `lovable-assets` pointers) and papers pick badge or plain through `logoStyle` / `school_settings.document_logo`. Why: the app is also deployed to Vercel, where Lovable asset URLs do not resolve, and every paper must print the same logo.
+
+- Academic-year history lives in `student_enrollments`; promotion and accepting public registrations run atomically in authorized database RPCs. Why: rollover and admission must preserve identity, passwords and historical marks.

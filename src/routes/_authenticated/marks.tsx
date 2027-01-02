@@ -66,12 +66,12 @@ function MarksPage() {
   }, [teacherOnly, myClasses, sel.grade, sel.section]);
 
   const sections = useMemo(
-    () => [...new Set(students.filter((s) => s.grade === sel.grade).map((s) => s.section))].sort(),
-    [students, sel.grade],
+    () => [...new Set(students.filter((s) => s.grade === sel.grade && s.academic_year === settings?.current_academic_year).map((s) => s.section))].sort(),
+    [students, sel.grade, settings?.current_academic_year],
   );
   const classStudents = useMemo(
-    () => students.filter((s) => inClass(s, sel)).sort((a, b) => a.full_name.localeCompare(b.full_name)),
-    [students, sel],
+    () => students.filter((s) => inClass(s, sel) && s.academic_year === settings?.current_academic_year).sort((a, b) => a.full_name.localeCompare(b.full_name)),
+    [students, sel, settings?.current_academic_year],
   );
   const homeroom = teaching.some((c) => c.grade === sel.grade && c.section === sel.section && c.is_homeroom);
   const classSubjects = useMemo(() => subjectsFor(subjects, sel.grade, sel.stream).filter((s) => !teacherOnly || homeroom || assigned.has(s.id)), [subjects, sel, teaching, teacherOnly, homeroom]);

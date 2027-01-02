@@ -41,3 +41,4 @@ BEGIN
     RAISE NOTICE 'Student lockout and calendar regression checks passed; all fixtures rolled back';
   END;
 END $$;
+
